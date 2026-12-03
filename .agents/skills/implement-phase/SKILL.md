@@ -10,7 +10,7 @@ description: >-
 
 ## Entrada
 
-O usuário informa a fase (ex.: **Fase 2 — API Auth**). Leia apenas a seção correspondente em `expense-app.md` §9 e contratos relacionados em `expense-app.md` §6 (se API).
+O usuário informa a fase (ex.: **Fase 2 — API Auth**) ou um código de card (ex.: **`[API-02]`**). Consulte o mapa em `expense-app.md` **§9.1**; leia o escopo em **§9.2** e contratos em `expense-app.md` §6 (se API).
 
 ## Passos
 

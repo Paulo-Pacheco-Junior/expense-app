@@ -29,8 +29,15 @@ export const loginResponseSchema = z.object({
   user: authUserSchema,
 });
 
+export const updatePushTokenResponseSchema = z.object({
+  success: z.boolean(),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type PushTokenInput = z.infer<typeof pushTokenSchema>;
+export type UpdatePushTokenResponse = z.infer<
+  typeof updatePushTokenResponseSchema
+>;
 export type OrganizationSummary = z.infer<typeof organizationSummarySchema>;
 export type AuthUser = z.infer<typeof authUserSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;

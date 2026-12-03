@@ -36,6 +36,6 @@ Mapa completo: [`docs/AI-FIRST.md`](docs/AI-FIRST.md).
 ## Convenções para Economia de Contexto
 
 1. Consulte `.agents/skills/` antes de implementar módulos NestJS, mexer no Prisma ou validar entregas.
-2. Leia apenas as seções relevantes de `expense-app.md` (ex.: Seção 6 para contratos REST, Seção 7 para Web, Seção 8 para Mobile, Seção 9 para fases).
-3. Nunca implemente fases futuras fora do card/fase solicitado.
+2. Leia apenas as seções relevantes de `expense-app.md` (ex.: Seção 6 para contratos REST, Seção 7 para Web, Seção 8 para Mobile, **Seção 9.1** para mapa `[API-02]` ↔ fase, **§9.2** para escopo da fase).
+3. Nunca implemente fases futuras fora do card/fase solicitado. Em commits de entrega, prefira o código do card no assunto (`[API-02]`, …) — ver **§9.1** em `expense-app.md`.
 4. Gere um Implementation Plan antes de codar cada nova fase e valide com os comandos de verificação ao final.

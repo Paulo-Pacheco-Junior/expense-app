@@ -41,3 +41,9 @@ pnpm --filter @expenseapp/web typecheck && pnpm --filter @expenseapp/web build
 ```bash
 pnpm --filter @expenseapp/mobile typecheck && pnpm --filter @expenseapp/mobile test
 ```
+
+## Fase 7 — Deploy, EAS & documentação
+```bash
+pnpm typecheck && pnpm build
+```
+Checklist manual: API e Web em HTTPS; `eas.json` (`preview` + `production`); ADRs em `docs/adr/`; README com diagrama; fluxo completo testado em produção (ver `expense-app.md` Fase 7).

@@ -2,7 +2,7 @@
 
 > **Instrução para o Agente (Antigravity IDE):**
 > Leia este documento integralmente antes de criar ou editar qualquer arquivo. Este é o contrato técnico oficial do projeto **expenseapp**.
-> - **Execute em fases (cards):** Nunca tente gerar o monorepo inteiro em um único turno. Siga a ordem das fases abaixo ou a fase explicitamente solicitada pelo usuário.
+> - **Execute em fases (cards):** Nunca tente gerar o monorepo inteiro em um único turno. Siga a ordem das fases da **Seção 9** ou o **código de card** (`[API-02]`, etc.) explicitamente solicitado. O mapa card ↔ fase está em **§9.1**.
 > - **Gere sempre um Implementation Plan antes de codar** cada fase.
 > - **Valide cada entrega** executando os comandos de verificação (`typecheck`, `lint`, `prisma migrate`, `test`) no terminal antes de concluir o card.
 > - **Respeite o escopo enxuto:** Não adicione microservices, GraphQL, OCR com IA, sistemas de pagamento ou bibliotecas não solicitadas.
@@ -392,6 +392,41 @@ model IdempotencyKey {
 
 ## 9. Roteiro de Execução por Fases (Prompts Sugeridos)
 
+### 9.1 Códigos de backlog (Trello) e commits
+
+Os identificadores entre colchetes — **`[INFRA-01]`**, **`[API-02]`**, **`[WEB-03]`**, etc. — são **códigos de card do backlog** (board Trello do projeto). Eles **não** são rotas da API nem enums do domínio.
+
+| Conceito | Significado |
+| --- | --- |
+| **Card** | Unidade de entrega com checklist, prazo e critério de pronto (detalhe no Trello). |
+| **Fase §9** | Agrupamento sugerido para **um chat/sessão de implementação**; pode reunir **vários cards** (ex.: Fase 2 = `[API-02]` + `[API-03]`). |
+| **Status** | Acompanhe *Concluído / Semana atual / Backlog* no Trello; o repositório guarda só o **mapa** e o escopo técnico. |
+
+**Commits:** em entregas de card ou fase, cite o código no assunto — ex. `feat(api): [API-02] JWT, guards e RBAC` ou `feat(api): [API-02][API-03]` quando fechar a Fase 2 inteira. Refatorações e hotfixes fora do escopo do card não precisam do prefixo.
+
+| Código | Título (resumo) | Fase §9 | Área |
+| --- | --- | ---: | --- |
+| `[INFRA-01]` | Setup do monorepo, Docker e `packages/shared` | 1 | Infra/Shared |
+| `[API-01]` | Base NestJS, Prisma, migration e seed multi-tenant | 1 | Back-end |
+| `[API-02]` | Autenticação JWT, multi-tenancy e RBAC | 2 | Back-end |
+| `[API-03]` | Centros de custo e upload de comprovantes | 2 | Back-end |
+| `[API-04]` | Core de despesas, paginação e idempotência | 3 | Back-end |
+| `[API-05]` | Máquina de estados, push, dashboard e CSV | 3 | Back-end |
+| `[QA-01]` | Testes da API, Swagger e CI | 4 | QA/DevOps |
+| `[WEB-01]` | Setup Next.js, shadcn/ui, auth e acesso demo | 5 | Web |
+| `[WEB-02]` | Dashboard gerencial e centros de custo | 5 | Web |
+| `[WEB-03]` | Tabela de despesas com filtros e paginação server-side | 5 | Web |
+| `[WEB-04]` | Conferência de recibos, aprovação/pagamento e export CSV | 5 | Web |
+| `[MOB-01]` | Setup Expo, MVVM, auth e push token | 6 | Mobile |
+| `[MOB-02]` | Listagem (scroll infinito) e detalhes/auditoria | 6 | Mobile |
+| `[MOB-03]` | Nova despesa com câmera, upload e validação Zod | 6 | Mobile |
+| `[MOB-04]` | Fila offline, push real e testes de ViewModel | 6 | Mobile |
+| `[DEVOPS-01]` | Deploy de produção e Expo EAS Build/Update | 7 | QA/DevOps |
+| `[DOCS-01]` | README, diagramas e 3 ADRs | 7 | Vitrine/Docs |
+| `[DOCS-02]` | Vídeo demonstrativo, QA final e publicação | 7 | Vitrine/Docs |
+
+### 9.2 Fases de execução (prompts sugeridos)
+
 Execute **uma fase por chat** no Antigravity IDE para manter o contexto limpo e validar cada etapa:
 
 ### Fase 1 — Fundação & Banco (`[INFRA-01]` + `[API-01]`)
@@ -421,3 +456,4 @@ Execute **uma fase por chat** no Antigravity IDE para manter o contexto limpo e 
 
 ### Fase 7 — Deploy, EAS & Documentação (`[DEVOPS-01]` + `[DOCS-01]` + `[DOCS-02]`)
 - `eas.json` (`preview` APK + `production` + OTA), `README.md` com diagrama Mermaid e os 3 ADRs em `docs/adr/`.
+- **Verificação:** `pnpm typecheck && pnpm build`; API e Web publicadas em HTTPS (migrations aplicadas, seed de demo se aplicável, CORS OK); `eas.json` com perfis `preview` e `production`; `docs/adr/001-*.md` … `003-*.md` presentes; fluxo ponta a ponta (despesa → aprovação → push) validado no ambiente publicado.

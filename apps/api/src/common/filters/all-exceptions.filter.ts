@@ -20,6 +20,8 @@ function defaultCodeForStatus(status: number): string {
       return 'NOT_FOUND';
     case HttpStatus.CONFLICT:
       return 'CONFLICT';
+    case HttpStatus.PAYLOAD_TOO_LARGE:
+      return 'PAYLOAD_TOO_LARGE';
     default:
       return 'HTTP_ERROR';
   }
@@ -43,6 +45,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
+
+      if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+        response.status(status).json({
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'Arquivo excede o tamanho máximo permitido',
+          details: null,
+        });
+        return;
+      }
 
       if (typeof body === 'object' && body !== null) {
         const record = body as Record<string, unknown>;

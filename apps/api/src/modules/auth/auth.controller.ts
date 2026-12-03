@@ -1,0 +1,62 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { loginSchema, pushTokenSchema } from '@expenseapp/shared';
+import type {
+  AuthUser,
+  LoginInput,
+  LoginResponse,
+  PushTokenInput,
+  UpdatePushTokenResponse,
+} from '@expenseapp/shared';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { AuthService } from './auth.service.js';
+import type { AuthenticatedUser } from './authenticated-user.interface.js';
+import { CurrentUser } from './current-user.decorator.js';
+import { JwtAuthGuard } from './jwt-auth.guard.js';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body(new ZodValidationPipe(loginSchema)) body: LoginInput,
+  ): Promise<LoginResponse> {
+    return this.authService.login(body.email, body.password);
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@CurrentUser() user: AuthenticatedUser): AuthUser {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      organization: user.organization,
+    };
+  }
+
+  @Patch('push-token')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async updatePushToken(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(pushTokenSchema)) body: PushTokenInput,
+  ): Promise<UpdatePushTokenResponse> {
+    return this.authService.updatePushToken(
+      user.id,
+      user.organizationId,
+      body.expoPushToken,
+    );
+  }
+}

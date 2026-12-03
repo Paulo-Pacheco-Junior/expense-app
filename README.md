@@ -1,51 +1,38 @@
 # expenseapp
 
-Plataforma SaaS multi-tenant para gestão de despesas e reembolsos corporativos: API, painel do gestor e app do colaborador.
+Plataforma SaaS multi-tenant (API NestJS + painel Web + app mobile Expo) para gestão de despesas e reembolsos corporativos.
 
-Blueprint completo: [`expense-app.md`](expense-app.md). Toolchain IA: [`docs/AI-FIRST.md`](docs/AI-FIRST.md).
-
-## Estado atual
-
-Fase 1 concluída — monorepo, `@expenseapp/shared`, API NestJS + Prisma + PostgreSQL.
-
-| Pacote | Papel |
+| Documento | Uso |
 | --- | --- |
-| `packages/shared` | Enums, schemas Zod e DTOs |
-| `apps/api` | NestJS + Prisma + PostgreSQL 18 |
-| `apps/web` | Painel gestor (Next.js, Fase 5) |
-| `apps/mobile` | App colaborador (Expo MVVM, Fase 6) |
+| [`expense-app.md`](expense-app.md) | Blueprint técnico, contratos REST e roteiro por fases |
+| [`AGENTS.md`](AGENTS.md) | Guia para agentes de IA e comandos frequentes do monorepo |
 
-## Pré-requisitos
+## Backlog e códigos de card
 
-- Node.js `22.23.5` (`.nvmrc`)
-- pnpm `12.25.1`
-- Docker
+Os prefixos **`[INFRA-01]`**, **`[API-02]`**, **`[WEB-03]`**, etc. são **IDs de cards do Trello** (backlog), não rotas da API. Cada **fase §9** agrupa um ou mais cards para implementação em sessão; status e checklist detalhado ficam no board.
 
-## Setup local
+Mapa completo (18 cards), convenção de commits e tabela código ↔ fase: **[`expense-app.md` §9.1](expense-app.md#91-códigos-de-backlog-trello-e-commits)**. Escopo de implementação por fase: **[§9.2](expense-app.md#92-fases-de-execução-prompts-sugeridos)**.
+
+| Fase §9 | Cards |
+| ---: | --- |
+| 1 | `[INFRA-01]` + `[API-01]` |
+| 2 | `[API-02]` + `[API-03]` |
+| 3 | `[API-04]` + `[API-05]` |
+| 4 | `[QA-01]` |
+| 5 | `[WEB-01]` … `[WEB-04]` |
+| 6 | `[MOB-01]` … `[MOB-04]` |
+| 7 | `[DEVOPS-01]` + `[DOCS-01]` + `[DOCS-02]` |
+
+## Execução local (resumo)
+
+Requisitos: Node ≥ 22, pnpm 12, Docker.
 
 ```bash
-docker compose up -d --wait
-cp apps/api/.env.example apps/api/.env
 pnpm install
+docker compose up -d --wait
 pnpm --filter @expenseapp/shared build
-pnpm --filter @expenseapp/api exec prisma migrate deploy
+pnpm --filter @expenseapp/api exec prisma migrate dev
 pnpm --filter @expenseapp/api exec prisma db seed
-pnpm --filter @expenseapp/api dev
 ```
 
-API em `http://localhost:3333`. Postgres dev em `:5432`, testes em `:5433`.
-
-## Contas de demonstração (seed)
-
-Senha de todos: `123456`.
-
-| Organização | Slug | Gestor | Colaborador |
-| --- | --- | --- | --- |
-| JrSistemas Sistemas Goiás Ltda | `jr-sistemas` | `gestor@jrsistemas.com.br` | `ana@jrsistemas.com.br` |
-| PjDev Software Goiás S.A. | `pjdev` | `gestor@pjdev.com.br` | `carlos@pjdev.com.br` |
-
-## Documentação
-
-- [`expense-app.md`](expense-app.md) — arquitetura, contratos REST e fases
-- [`AGENTS.md`](AGENTS.md) — mapa do monorepo para agentes
-- [`docs/AI-FIRST.md`](docs/AI-FIRST.md) — Cursor, Copilot, OpenCode e Antigravity
+Para verificação por fase, use [`.agents/skills/verify-phase/SKILL.md`](.agents/skills/verify-phase/SKILL.md).

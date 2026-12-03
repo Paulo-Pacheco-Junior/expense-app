@@ -15,6 +15,8 @@ export async function createApp(): Promise<NestExpressApplication> {
   );
   app.enableCors();
 
+  app.setGlobalPrefix('api/v1');
+
   const uploadsDir = path.resolve(process.cwd(), 'uploads');
   app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
 
