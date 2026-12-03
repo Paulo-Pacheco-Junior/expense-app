@@ -1,0 +1,23 @@
+---
+description: Tier econômico (Haiku/Composer Agent) vs escalada OpenCode; escopo e créditos.
+alwaysApply: true
+---
+
+# Cadeia IA — expenseapp
+
+## Base do dia (este IDE)
+
+- **Agent** com modelos baratos: **Haiku 5.5** (thinking **low**) ou **Composer 2.5** — desenvolvimento, bugs e review o dia inteiro.
+- Respeite `architecture.mdc`, `AGENTS.md` e skills em `.agents/skills/`.
+
+## Escalar para OpenCode
+
+- **Fase inteira** (`expense-app.md` §9), vários pacotes, ou loop pesado de terminal → **Ghostty + opencode** (`build`/`phase`, `ollama/gpt-oss:20b`).
+- Não use modelos **premium** em Agent o dia todo para o mesmo escopo que o tier econômico já resolve.
+
+## Outras ferramentas
+
+- **VS Code Copilot:** Fusion Agent (mesmo tier econômico).
+- **Antigravity:** plano e skills; picos locais → OpenCode.
+
+Detalhes: `docs/AI-FIRST.md`, `.agents/rules/ai-toolchain.md`.

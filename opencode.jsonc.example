@@ -1,0 +1,29 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3.5:9b-q4_K_M",
+  "instructions": ["AGENTS.md", ".agents/rules/architecture.md"],
+  "default_agent": "build",
+  "skills": [".agents/skills"],
+  "compaction": { "auto": true },
+  "providers": {
+    "ollama": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:11434/v1"
+      },
+      "models": {
+        "qwen3.5:9b-q4_K_M": {
+          "settings": { "reasoningEffort": "none" },
+          "capabilities": {
+            "reasoning": { "supported": true, "toggle": true }
+          }
+        }
+      }
+    }
+  },
+  "agents": {
+    "build": { "model": "ollama/gpt-oss:20b" },
+    "plan": { "model": "ollama/gpt-oss:20b" },
+    "general": { "model": "ollama/gpt-oss:20b" },
+    "explore": { "model": "ollama/gpt-oss:20b" }
+  }
+}

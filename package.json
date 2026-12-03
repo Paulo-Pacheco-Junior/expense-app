@@ -1,0 +1,17 @@
+{
+  "name": "expenseapp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "expenseapp — Plataforma SaaS Multi-tenant para gestão de despesas corporativas",
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test"
+  },
+  "engines": {
+    "node": ">=22.22.3",
+    "pnpm": "12.25.1"
+  },
+  "packageManager": "pnpm@12.25.1"
+}

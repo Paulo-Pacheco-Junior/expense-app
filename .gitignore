@@ -1,0 +1,26 @@
+node_modules
+dist
+build
+.next
+.expo
+.env
+.env.local
+.env.*.local
+*.log
+npm-debug.log*
+pnpm-debug.log*
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+!apps/api/uploads/sample-receipt.png
+!apps/api/uploads/sample-receipt.jpg
+!apps/api/uploads/sample-receipt.pdf
+coverage
+*.tsbuildinfo
+.DS_Store
+
+# Prisma client gerado
+apps/api/src/generated/
+
+# OpenCode + Ollama (só nesta máquina; no repo use opencode.jsonc.example)
+opencode.jsonc
+.opencode/

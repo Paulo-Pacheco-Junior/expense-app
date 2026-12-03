@@ -1,0 +1,15 @@
+import 'reflect-metadata';
+import { ConfigService } from '@nestjs/config';
+import { createApp } from './app.js';
+import { Env } from './config/env.js';
+
+async function bootstrap() {
+  const app = await createApp();
+  const configService = app.get(ConfigService<Env, true>);
+  const port = configService.get('PORT', { infer: true });
+
+  await app.listen(port);
+  console.log(`expenseapp API (NestJS) running on http://localhost:${port}`);
+}
+
+void bootstrap();
