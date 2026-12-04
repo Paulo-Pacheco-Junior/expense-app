@@ -304,7 +304,7 @@ model IdempotencyKey {
 ```
 
 ### Especificação do `prisma/seed.ts` (Idempotente)
-* **Empresa 1:** `JrSistemas Sistemas Goiás Ltda` (`slug: "jr-sistemas"`)
+* **Empresa 1:** `JrSistemas Goiás Ltda` (`slug: "jr-sistemas"`)
   * Gestor: `gestor@jrsistemas.com.br` / senha `123456` (`MANAGER`)
   * Colaborador: `ana@jrsistemas.com.br` / senha `123456` (`EMPLOYEE`)
   * Centros de custo: `CC-COM` (Novos Clientes, teto R$ 5.000,00), `CC-OPS` (Implantação e Suporte, teto R$ 8.000,00), `CC-ADM` (Administrativo, teto R$ 3.000,00)

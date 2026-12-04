@@ -108,17 +108,17 @@ async function seedExpenseWithAudit(params: {
       note: string | null;
       createdAt: Date;
     }> = [
-      {
-        organizationId,
-        expenseId: spec.id,
-        actorId: authorId,
-        action: AuditAction.CREATED,
-        fromStatus: null,
-        toStatus: ExpenseStatus.PENDING,
-        note: 'Despesa registrada pelo colaborador',
-        createdAt,
-      },
-    ];
+        {
+          organizationId,
+          expenseId: spec.id,
+          actorId: authorId,
+          action: AuditAction.CREATED,
+          fromStatus: null,
+          toStatus: ExpenseStatus.PENDING,
+          note: 'Despesa registrada pelo colaborador',
+          createdAt,
+        },
+      ];
 
     if (
       spec.status === ExpenseStatus.APPROVED ||
@@ -179,9 +179,9 @@ async function main() {
   // Empresa 1: desenvolvimento de software e implantação de sistemas
   const jrSistemas = await prisma.organization.upsert({
     where: { slug: 'jr-sistemas' },
-    update: { name: 'JrSistemas Sistemas Goiás Ltda' },
+    update: { name: 'JrSistemas Goiás Ltda' },
     create: {
-      name: 'JrSistemas Sistemas Goiás Ltda',
+      name: 'JrSistemas Goiás Ltda',
       slug: 'jr-sistemas',
     },
   });
