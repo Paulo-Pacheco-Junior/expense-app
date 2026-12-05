@@ -6,6 +6,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { UploadReceiptResponse } from '@expenseapp/shared';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import {
@@ -14,12 +21,23 @@ import {
 } from './uploads.service.js';
 import type { UploadedReceiptFile } from './uploads.service.js';
 
+@ApiTags('uploads')
+@ApiBearerAuth()
 @Controller('uploads')
 @UseGuards(JwtAuthGuard)
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
   @Post('receipt')
+  @ApiOperation({ summary: 'Envia o comprovante e retorna a URL pública' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+      required: ['file'],
+    },
+  })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_RECEIPT_SIZE_BYTES, files: 1 },

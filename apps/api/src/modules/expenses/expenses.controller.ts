@@ -13,6 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   createExpenseSchema,
   listExpensesQuerySchema,
@@ -31,6 +32,7 @@ import {
   IdempotencyInterceptor,
   readIdempotencyKey,
 } from '../../common/interceptors/idempotency.interceptor.js';
+import { ApiZodBody } from '../../config/swagger.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.interface.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -39,6 +41,8 @@ import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { ExpensesService } from './expenses.service.js';
 
+@ApiTags('expenses')
+@ApiBearerAuth()
 @Controller('expenses')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class ExpensesController {
@@ -46,6 +50,8 @@ export class ExpensesController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Cria uma despesa pendente, com suporte a Idempotency-Key' })
+  @ApiZodBody(createExpenseSchema)
   @UseInterceptors(IdempotencyInterceptor)
   create(
     @CurrentUser() user: AuthenticatedUser,
@@ -61,6 +67,7 @@ export class ExpensesController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Lista despesas da organização com paginação e filtros' })
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(listExpensesQuerySchema))
@@ -71,6 +78,7 @@ export class ExpensesController {
 
   @Get('export')
   @Roles('MANAGER')
+  @ApiOperation({ summary: 'Exporta as despesas filtradas em CSV' })
   async exportCsv(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(listExpensesQuerySchema))
@@ -89,6 +97,7 @@ export class ExpensesController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Retorna a despesa com centro de custo, autor e auditoria' })
   findById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
@@ -98,6 +107,7 @@ export class ExpensesController {
 
   @Patch(':id/approve')
   @Roles('MANAGER')
+  @ApiOperation({ summary: 'Aprova uma despesa pendente' })
   approve(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
@@ -107,6 +117,8 @@ export class ExpensesController {
 
   @Patch(':id/reject')
   @Roles('MANAGER')
+  @ApiOperation({ summary: 'Rejeita uma despesa pendente com motivo' })
+  @ApiZodBody(rejectExpenseSchema)
   reject(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
@@ -118,6 +130,7 @@ export class ExpensesController {
 
   @Patch(':id/pay')
   @Roles('MANAGER')
+  @ApiOperation({ summary: 'Marca uma despesa aprovada como paga' })
   pay(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,

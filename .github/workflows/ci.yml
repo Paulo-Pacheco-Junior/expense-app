@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: expenseapp_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d expenseapp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5433/expenseapp_test
+      JWT_SECRET: ci-test-secret
+      NODE_ENV: test
+      STORAGE_PROVIDER: local
+      API_PUBLIC_URL: http://localhost:3333
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @expenseapp/shared build
+      - run: pnpm --filter @expenseapp/api exec prisma generate
+      - run: pnpm --filter @expenseapp/api exec prisma migrate deploy
+      - run: pnpm --filter @expenseapp/api typecheck
+      - run: pnpm --filter @expenseapp/api typecheck:test
+      - run: pnpm --filter @expenseapp/api test
+      - run: pnpm --filter @expenseapp/api build
