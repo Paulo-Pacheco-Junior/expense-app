@@ -59,9 +59,10 @@ model User {
   active         Boolean  @default(true)
   createdAt      DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  expenses     Expense[]    @relation("ExpenseAuthor")
-  auditLogs    AuditLog[]   @relation("AuditActor")
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  expenses        Expense[]       @relation("ExpenseAuthor")
+  auditLogs       AuditLog[]      @relation("AuditActor")
+  idempotencyKeys IdempotencyKey[]
 
   @@index([organizationId, role])
 }
@@ -129,12 +130,15 @@ model AuditLog {
 model IdempotencyKey {
   id             String   @id @default(uuid())
   organizationId String
+  userId         String
   key            String
+  bodyHash       String
   statusCode     Int
   responseBody   Json
   createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, key])
   @@index([createdAt])

@@ -5,6 +5,7 @@ import {
   expenseStatusSchema,
   userRoleSchema,
 } from '../constants/enums.js';
+import { costCenterSchema } from './cost-center.schema.js';
 
 export const createExpenseSchema = z.object({
   costCenterId: z.string().uuid('Centro de custo inválido'),
@@ -36,6 +37,11 @@ export const listExpensesQuerySchema = z.object({
   status: expenseStatusSchema.optional(),
   costCenterId: z.string().uuid().optional(),
   search: z.string().trim().min(1).optional(),
+});
+
+export const exportExpensesQuerySchema = listExpensesQuerySchema.omit({
+  page: true,
+  limit: true,
 });
 
 export const rejectExpenseSchema = z.object({
@@ -90,6 +96,24 @@ export const expenseSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
+export const expenseUserSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  email: z.string().email(),
+  role: userRoleSchema,
+});
+
+export const expenseDetailSchema = expenseSchema.extend({
+  costCenter: costCenterSchema,
+  user: expenseUserSummarySchema,
+  auditLogs: z.array(auditLogSchema),
+});
+
+export const paginatedExpensesSchema = z.object({
+  data: z.array(expenseSchema),
+  meta: paginationMetaSchema,
+});
+
 export const dashboardSummarySchema = z.object({
   pendingCents: z.number().int().nonnegative(),
   approvedCents: z.number().int().nonnegative(),
@@ -114,9 +138,13 @@ export const apiErrorSchema = z.object({
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type ListExpensesQuery = z.infer<typeof listExpensesQuerySchema>;
+export type ExportExpensesQuery = z.infer<typeof exportExpensesQuerySchema>;
 export type RejectExpenseInput = z.infer<typeof rejectExpenseSchema>;
 export type PaginationMeta = z.infer<typeof paginationMetaSchema>;
 export type AuditLogDTO = z.infer<typeof auditLogSchema>;
 export type ExpenseDTO = z.infer<typeof expenseSchema>;
+export type ExpenseUserSummary = z.infer<typeof expenseUserSummarySchema>;
+export type ExpenseDetailDTO = z.infer<typeof expenseDetailSchema>;
+export type PaginatedExpensesDTO = z.infer<typeof paginatedExpensesSchema>;
 export type DashboardSummaryDTO = z.infer<typeof dashboardSummarySchema>;
 export type ApiErrorDTO = z.infer<typeof apiErrorSchema>;
