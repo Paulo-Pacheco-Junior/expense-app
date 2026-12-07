@@ -24,3 +24,6 @@ apps/api/src/generated/
 # OpenCode + Ollama (só nesta máquina; no repo use opencode.jsonc.example)
 opencode.jsonc
 .opencode/
+
+# Planos locais gerados por agentes de IA
+.cursor/plans/

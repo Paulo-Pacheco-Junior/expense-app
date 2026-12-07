@@ -9,6 +9,7 @@ export const envSchema = z.object({
   JWT_SECRET: z.string().min(8, 'JWT_SECRET deve ter no mínimo 8 caracteres'),
   STORAGE_PROVIDER: z.enum(['local', 'r2', 's3']).default('local'),
   API_PUBLIC_URL: z.string().url().default('http://localhost:3333'),
+  SWAGGER_ENABLED: z.enum(['true', 'false']).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
