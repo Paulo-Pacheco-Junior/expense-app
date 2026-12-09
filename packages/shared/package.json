@@ -4,10 +4,19 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./login": {
+      "types": "./dist/schemas/login.schema.d.ts",
+      "default": "./dist/schemas/login.schema.js"
+    },
+    "./auth-user": {
+      "types": "./dist/schemas/auth-user.schema.d.ts",
+      "default": "./dist/schemas/auth-user.schema.js"
     }
   },
   "scripts": {

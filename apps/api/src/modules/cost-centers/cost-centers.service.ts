@@ -1,10 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { CostCenterDTO, CreateCostCenterInput } from '@expenseapp/shared';
 import { AppError } from '../../common/errors/app.error.js';
-import {
-  CostCenter,
-  Prisma,
-} from '../../generated/prisma/client.js';
+import { CostCenter, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 function toCostCenterDTO(costCenter: CostCenter): CostCenterDTO {

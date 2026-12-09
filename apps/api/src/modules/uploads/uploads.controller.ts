@@ -15,10 +15,7 @@ import {
 } from '@nestjs/swagger';
 import type { UploadReceiptResponse } from '@expenseapp/shared';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-import {
-  MAX_RECEIPT_SIZE_BYTES,
-  UploadsService,
-} from './uploads.service.js';
+import { MAX_RECEIPT_SIZE_BYTES, UploadsService } from './uploads.service.js';
 import type { UploadedReceiptFile } from './uploads.service.js';
 
 @ApiTags('uploads')

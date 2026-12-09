@@ -26,7 +26,9 @@ describe('ExpensesService.exportCsv', () => {
   it('recusa 10001 linhas com EXPORT_LIMIT_EXCEEDED', async () => {
     const findMany = vi
       .fn()
-      .mockResolvedValue(Array.from({ length: CSV_EXPORT_MAX_ROWS + 1 }, () => ({})));
+      .mockResolvedValue(
+        Array.from({ length: CSV_EXPORT_MAX_ROWS + 1 }, () => ({})),
+      );
     const prisma = { expense: { findMany } } as unknown as PrismaService;
     const service = new ExpensesService(
       prisma,

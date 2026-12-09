@@ -16,6 +16,7 @@ apps/api/uploads/*
 !apps/api/uploads/sample-receipt.pdf
 coverage
 *.tsbuildinfo
+next-env.d.ts
 .DS_Store
 
 # Prisma client gerado

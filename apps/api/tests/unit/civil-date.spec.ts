@@ -8,12 +8,12 @@ import { currentMonthRangeSaoPaulo } from '../../src/modules/dashboard/dashboard
 
 describe('toCivilNoonUtc', () => {
   it('normaliza date-only meia-noite UTC para meio-dia UTC do mesmo dia', () => {
-    expect(toCivilNoonUtc(new Date('2026-12-01T00:00:00.000Z')).toISOString()).toBe(
-      '2026-12-01T12:00:00.000Z',
-    );
-    expect(toCivilNoonUtc(new Date('2026-12-31T00:00:00.000Z')).toISOString()).toBe(
-      '2026-12-31T12:00:00.000Z',
-    );
+    expect(
+      toCivilNoonUtc(new Date('2026-12-01T00:00:00.000Z')).toISOString(),
+    ).toBe('2026-12-01T12:00:00.000Z');
+    expect(
+      toCivilNoonUtc(new Date('2026-12-31T00:00:00.000Z')).toISOString(),
+    ).toBe('2026-12-31T12:00:00.000Z');
   });
 });
 

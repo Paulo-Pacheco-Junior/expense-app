@@ -1,4 +1,4 @@
-import { AuthUser } from '@expenseapp/shared';
+import type { AuthUser } from '@expenseapp/shared';
 
 /**
  * User attached to the request by JwtStrategy.

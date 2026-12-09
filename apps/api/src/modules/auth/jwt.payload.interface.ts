@@ -1,4 +1,4 @@
-import { UserRole } from '@expenseapp/shared';
+import type { UserRole } from '@expenseapp/shared';
 
 export interface JwtPayload {
   sub: string;

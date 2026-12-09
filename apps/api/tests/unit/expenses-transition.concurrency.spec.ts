@@ -6,7 +6,7 @@ import type { Env } from '../../src/config/env.js';
 import type { AuthenticatedUser } from '../../src/modules/auth/authenticated-user.interface.js';
 import { ExpensesService } from '../../src/modules/expenses/expenses.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
-import { PushNotificationService } from '../../src/services/push-notification.service.js';
+import type { PushNotificationService } from '../../src/services/push-notification.service.js';
 
 const manager: AuthenticatedUser = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -73,14 +73,16 @@ function buildService(overrides: {
     .mockImplementation(overrides.notifyImpl ?? (async () => undefined));
 
   const transaction = vi.fn(
-    async (fn: (tx: {
-      expense: {
-        findFirst: typeof findFirst;
-        updateMany: typeof updateMany;
-        findUniqueOrThrow: typeof findUniqueOrThrow;
-      };
-      auditLog: { create: typeof auditLogCreate };
-    }) => Promise<unknown>) => {
+    async (
+      fn: (tx: {
+        expense: {
+          findFirst: typeof findFirst;
+          updateMany: typeof updateMany;
+          findUniqueOrThrow: typeof findUniqueOrThrow;
+        };
+        auditLog: { create: typeof auditLogCreate };
+      }) => Promise<unknown>,
+    ) => {
       const tx = {
         expense: { findFirst, updateMany, findUniqueOrThrow },
         auditLog: { create: auditLogCreate },
@@ -103,11 +105,7 @@ function buildService(overrides: {
     get: vi.fn().mockReturnValue('http://localhost:3333'),
   } as unknown as ConfigService<Env, true>;
 
-  const service = new ExpensesService(
-    prisma,
-    pushNotificationService,
-    config,
-  );
+  const service = new ExpensesService(prisma, pushNotificationService, config);
 
   return {
     service,

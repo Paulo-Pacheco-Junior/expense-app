@@ -1,5 +1,4 @@
-const RECEIPT_PATH =
-  /^\/uploads\/receipts\/[^/?#]+\.(?:jpg|jpeg|png|webp)$/i;
+const RECEIPT_PATH = /^\/uploads\/receipts\/[^/?#]+\.(?:jpg|jpeg|png|webp)$/i;
 const SAMPLE_RECEIPT_PATH =
   /^\/uploads\/sample-receipt\.(?:jpg|jpeg|png|webp)$/i;
 

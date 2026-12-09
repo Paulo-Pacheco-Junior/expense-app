@@ -49,7 +49,25 @@ jobs:
       - run: pnpm --filter @expenseapp/shared build
       - run: pnpm --filter @expenseapp/api exec prisma generate
       - run: pnpm --filter @expenseapp/api exec prisma migrate deploy
+      - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm --filter @expenseapp/api typecheck
       - run: pnpm --filter @expenseapp/api typecheck:test
       - run: pnpm --filter @expenseapp/api test
       - run: pnpm --filter @expenseapp/api build
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @expenseapp/web typecheck
+      - run: pnpm --filter @expenseapp/web build

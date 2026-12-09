@@ -3,7 +3,7 @@ services:
     image: postgres:18
     container_name: expenseapp_db
     ports:
-      - "5432:5432"
+      - '5432:5432'
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -11,7 +11,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d expenseapp_dev"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d expenseapp_dev']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -20,13 +20,13 @@ services:
     image: postgres:18
     container_name: expenseapp_db_test
     ports:
-      - "5433:5432"
+      - '5433:5432'
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: expenseapp_test
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d expenseapp_test"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d expenseapp_test']
       interval: 5s
       timeout: 5s
       retries: 10

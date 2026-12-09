@@ -67,7 +67,10 @@ describe('fluxo de despesas', () => {
     const upload = await request(server)
       .post('/api/v1/uploads/receipt')
       .set(auth(tokens.employeeA))
-      .attach('file', PNG, { filename: 'recibo.png', contentType: 'image/png' });
+      .attach('file', PNG, {
+        filename: 'recibo.png',
+        contentType: 'image/png',
+      });
 
     expect(upload.status).toBe(201);
     expect(upload.body.receiptUrl).toEqual(expect.any(String));
@@ -110,11 +113,9 @@ describe('fluxo de despesas', () => {
       .set(auth(tokens.managerA));
 
     expect(detail.status).toBe(200);
-    expect(detail.body.auditLogs.map((log: { action: string }) => log.action)).toEqual([
-      'CREATED',
-      'APPROVED',
-      'PAID',
-    ]);
+    expect(
+      detail.body.auditLogs.map((log: { action: string }) => log.action),
+    ).toEqual(['CREATED', 'APPROVED', 'PAID']);
     expect(detail.body.auditLogs[0]).toMatchObject({
       fromStatus: null,
       toStatus: 'PENDING',
@@ -205,7 +206,11 @@ describe('fluxo de despesas', () => {
       const duplicate = await request(server)
         .post('/api/v1/cost-centers')
         .set(auth(tokens.managerA))
-        .send({ name: 'Extra QA 2', code: 'CC-EXTRA', monthlyBudgetCents: 2000 });
+        .send({
+          name: 'Extra QA 2',
+          code: 'CC-EXTRA',
+          monthlyBudgetCents: 2000,
+        });
       expect(duplicate.status).toBe(409);
       expect(duplicate.body.code).toBe('COST_CENTER_CODE_EXISTS');
     } finally {
@@ -219,7 +224,9 @@ describe('fluxo de despesas', () => {
     await request(server)
       .post('/api/v1/expenses')
       .set(auth(tokens.employeeA))
-      .send(expensePayload(IDS.ccA, { title: 'Item pagina um', amountCents: 100 }));
+      .send(
+        expensePayload(IDS.ccA, { title: 'Item pagina um', amountCents: 100 }),
+      );
     const searchable = await request(server)
       .post('/api/v1/expenses')
       .set(auth(tokens.employeeA))
@@ -232,7 +239,12 @@ describe('fluxo de despesas', () => {
     await request(server)
       .post('/api/v1/expenses')
       .set(auth(tokens.employeeA))
-      .send(expensePayload(IDS.ccA, { title: 'Item pagina tres', amountCents: 300 }));
+      .send(
+        expensePayload(IDS.ccA, {
+          title: 'Item pagina tres',
+          amountCents: 300,
+        }),
+      );
 
     await request(server)
       .patch(`/api/v1/expenses/${searchable.body.id}/approve`)
@@ -244,7 +256,12 @@ describe('fluxo de despesas', () => {
       .set(auth(tokens.managerA));
     expect(page.status).toBe(200);
     expect(page.body.data).toHaveLength(2);
-    expect(page.body.meta).toMatchObject({ page: 1, limit: 2, total: 3, totalPages: 2 });
+    expect(page.body.meta).toMatchObject({
+      page: 1,
+      limit: 2,
+      total: 3,
+      totalPages: 2,
+    });
 
     const filtered = await request(server)
       .get('/api/v1/expenses')
@@ -338,9 +355,9 @@ describe('fluxo de despesas', () => {
     const list = await request(server)
       .get('/api/v1/expenses')
       .set(auth(tokens.employeeA));
-    expect(list.body.data.map((item: { title: string }) => item.title)).toEqual([
-      'Da Ana',
-    ]);
+    expect(list.body.data.map((item: { title: string }) => item.title)).toEqual(
+      ['Da Ana'],
+    );
     expect(own.status).toBe(201);
   });
 
@@ -460,11 +477,10 @@ describe('fluxo de despesas', () => {
 
       expect(summary.status).toBe(200);
       expect(summary.body.approvedCents).toBe(4000);
-      const spent = (summary.body.byCostCenter as Array<{ spentCents: number }>)
-        .reduce((sum, row) => sum + row.spentCents, 0);
-      expect(spent).toBe(
-        summary.body.approvedCents + summary.body.paidCents,
-      );
+      const spent = (
+        summary.body.byCostCenter as Array<{ spentCents: number }>
+      ).reduce((sum, row) => sum + row.spentCents, 0);
+      expect(spent).toBe(summary.body.approvedCents + summary.body.paidCents);
     } finally {
       await prisma.costCenter.update({
         where: { id: IDS.ccA },

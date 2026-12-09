@@ -22,7 +22,7 @@ Mapa completo: [`docs/AI-FIRST.md`](docs/AI-FIRST.md).
   - Bootstrap/Testabilidade: `src/app.ts` (`createApp()` sem `.listen()`), `src/main.ts`, `src/app.module.ts`.
   - Base transversal: `src/prisma/` (`PrismaService` global), `src/common/errors/app.error.ts` (`AppError`), `src/common/filters/all-exceptions.filter.ts`, `src/config/env.ts`.
   - Banco: `prisma/schema.prisma`, `prisma/seed.ts` (idempotente).
-- `apps/web` (`@expenseapp/web`): Painel Gestor (Next.js App Router, Fase 5).
+- `apps/web` (`@expenseapp/web`): Painel Gestor (Next.js App Router, Fase 5). Todo acesso autenticado do browser passa pelo Next; não exponha `API_URL` com `NEXT_PUBLIC_`.
 - `apps/mobile` (`@expenseapp/mobile`): App Colaborador (Expo MVVM, Fase 6).
 
 ## Comandos Frequentes
@@ -31,7 +31,7 @@ Mapa completo: [`docs/AI-FIRST.md`](docs/AI-FIRST.md).
 - Shared: `pnpm --filter @expenseapp/shared build && pnpm --filter @expenseapp/shared typecheck`
 - API: `pnpm --filter @expenseapp/api typecheck && pnpm --filter @expenseapp/api build`
 - Prisma: `pnpm --filter @expenseapp/api exec prisma migrate dev` | `pnpm --filter @expenseapp/api exec prisma db seed`
-- Monorepo global: `pnpm typecheck` | `pnpm build`
+- Monorepo global: `pnpm typecheck` | `pnpm lint` | `pnpm format:check` | `pnpm build`
 
 ## Convenções para Economia de Contexto
 

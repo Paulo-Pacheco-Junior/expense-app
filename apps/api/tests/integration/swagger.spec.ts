@@ -35,8 +35,7 @@ describe('Swagger', () => {
     expect(response.body.openapi).toEqual(expect.any(String));
 
     const schemes = response.body.components?.securitySchemes as
-      | Record<string, { type?: string; scheme?: string }>
-      | undefined;
+      Record<string, { type?: string; scheme?: string }> | undefined;
     expect(schemes).toBeTruthy();
     expect(
       Object.values(schemes ?? {}).some(

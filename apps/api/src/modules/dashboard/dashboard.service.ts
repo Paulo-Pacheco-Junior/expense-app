@@ -108,19 +108,13 @@ export class DashboardService {
     ]);
 
     const spentMap = new Map(
-      spentByCenter.map((row) => [
-        row.costCenterId,
-        row._sum.amountCents ?? 0,
-      ]),
+      spentByCenter.map((row) => [row.costCenterId, row._sum.amountCents ?? 0]),
     );
 
     const costCenters = await this.prisma.costCenter.findMany({
       where: {
         organizationId,
-        OR: [
-          { active: true },
-          { id: { in: [...spentMap.keys()] } },
-        ],
+        OR: [{ active: true }, { id: { in: [...spentMap.keys()] } }],
       },
       orderBy: { name: 'asc' },
     });

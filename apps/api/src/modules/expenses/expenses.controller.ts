@@ -49,7 +49,9 @@ export class ExpensesController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Cria uma despesa pendente, com suporte a Idempotency-Key' })
+  @ApiOperation({
+    summary: 'Cria uma despesa pendente, com suporte a Idempotency-Key',
+  })
   @ApiZodBody(createExpenseSchema)
   create(
     @CurrentUser() user: AuthenticatedUser,
@@ -65,7 +67,9 @@ export class ExpensesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lista despesas da organização com paginação e filtros' })
+  @ApiOperation({
+    summary: 'Lista despesas da organização com paginação e filtros',
+  })
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(listExpensesQuerySchema))
@@ -87,15 +91,14 @@ export class ExpensesController {
     res
       .status(HttpStatus.OK)
       .setHeader('Content-Type', 'text/csv; charset=utf-8')
-      .setHeader(
-        'Content-Disposition',
-        'attachment; filename="despesas.csv"',
-      )
+      .setHeader('Content-Disposition', 'attachment; filename="despesas.csv"')
       .send(csv);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Retorna a despesa com centro de custo, autor e auditoria' })
+  @ApiOperation({
+    summary: 'Retorna a despesa com centro de custo, autor e auditoria',
+  })
   findById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUuidPipe) id: string,

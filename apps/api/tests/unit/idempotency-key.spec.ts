@@ -72,7 +72,9 @@ describe('isIdempotencyConflict', () => {
   });
 
   it('ignora unique de outra entidade', () => {
-    expect(isIdempotencyConflict(p2002(['organizationId', 'code']))).toBe(false);
+    expect(isIdempotencyConflict(p2002(['organizationId', 'code']))).toBe(
+      false,
+    );
   });
 });
 

@@ -17,7 +17,9 @@ export class DashboardController {
 
   @Get('summary')
   @Roles('MANAGER')
-  @ApiOperation({ summary: 'Retorna os totais do mês e o gasto por centro de custo' })
+  @ApiOperation({
+    summary: 'Retorna os totais do mês e o gasto por centro de custo',
+  })
   getSummary(
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<DashboardSummaryDTO> {

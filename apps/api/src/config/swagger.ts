@@ -54,7 +54,7 @@ export function ApiZodBody(input: ZodType): MethodDecorator {
     return () => undefined;
   }
 
-  return ApiBody({ schema } as Parameters<typeof ApiBody>[0]);
+  return ApiBody({ schema });
 }
 
 export function setupSwagger(app: INestApplication): void {

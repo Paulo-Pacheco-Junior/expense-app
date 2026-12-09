@@ -1,4 +1,5 @@
-import { HttpStatus, PipeTransform } from '@nestjs/common';
+import type { PipeTransform } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 import { z } from 'zod';
 import { AppError } from '../errors/app.error.js';
 
@@ -6,9 +7,9 @@ import { AppError } from '../errors/app.error.js';
  * Validates and coerces an incoming value using a shared Zod schema.
  * Invalid payloads become the standard API error shape with 400 status.
  */
-export class ZodValidationPipe<TSchema extends z.ZodType>
-  implements PipeTransform
-{
+export class ZodValidationPipe<
+  TSchema extends z.ZodType,
+> implements PipeTransform {
   constructor(private readonly schema: TSchema) {}
 
   transform(value: unknown): z.infer<TSchema> {

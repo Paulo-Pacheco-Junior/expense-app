@@ -33,6 +33,9 @@ docker compose up -d --wait
 pnpm --filter @expenseapp/shared build
 pnpm --filter @expenseapp/api exec prisma migrate dev
 pnpm --filter @expenseapp/api exec prisma db seed
+pnpm --filter @expenseapp/web dev
 ```
+
+O painel sobe em `http://localhost:3000` e fala com a API em `:3333` pelo BFF do Next. Contas demo de gestor, senha `123456`: `gestor@jrsistemas.com.br` e `gestor@pjdev.com.br`.
 
 Para verificação por fase, use [`.agents/skills/verify-phase/SKILL.md`](.agents/skills/verify-phase/SKILL.md).

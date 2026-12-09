@@ -1,10 +1,7 @@
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createCostCenterSchema } from '@expenseapp/shared';
-import type {
-  CostCenterDTO,
-  CreateCostCenterInput,
-} from '@expenseapp/shared';
+import type { CostCenterDTO, CreateCostCenterInput } from '@expenseapp/shared';
 import { ApiZodBody } from '../../config/swagger.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.interface.js';

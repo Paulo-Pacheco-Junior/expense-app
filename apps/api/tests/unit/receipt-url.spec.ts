@@ -21,7 +21,10 @@ describe('isAllowedReceiptUrl', () => {
 
   it('recusa host externo, PDF, traversal e path fora de receipts', () => {
     expect(
-      isAllowedReceiptUrl('https://evil.example/uploads/receipts/a.png', apiPublicUrl),
+      isAllowedReceiptUrl(
+        'https://evil.example/uploads/receipts/a.png',
+        apiPublicUrl,
+      ),
     ).toBe(false);
     expect(
       isAllowedReceiptUrl(

@@ -187,15 +187,15 @@ async function upsertCostCenter(
   });
 }
 
-export async function login(
-  server: Server,
-  email: string,
-): Promise<string> {
+export async function login(server: Server, email: string): Promise<string> {
   const response = await request(server)
     .post('/api/v1/auth/login')
     .send({ email, password: PASSWORD });
 
-  if (response.status !== 200 || typeof response.body.accessToken !== 'string') {
+  if (
+    response.status !== 200 ||
+    typeof response.body.accessToken !== 'string'
+  ) {
     throw new Error(
       `Login de ${email} falhou com ${response.status}: ${JSON.stringify(response.body)}`,
     );

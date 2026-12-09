@@ -64,12 +64,12 @@ describe('isolamento multi-tenant', () => {
       .get('/api/v1/expenses')
       .set(auth(tokens.managerB));
 
-    expect(listA.body.data.map((item: { title: string }) => item.title)).toEqual([
-      'Despesa A',
-    ]);
-    expect(listB.body.data.map((item: { title: string }) => item.title)).toEqual([
-      'Despesa B',
-    ]);
+    expect(
+      listA.body.data.map((item: { title: string }) => item.title),
+    ).toEqual(['Despesa A']);
+    expect(
+      listB.body.data.map((item: { title: string }) => item.title),
+    ).toEqual(['Despesa B']);
   });
 
   it('responde 404 ao ler ou transicionar despesa de outra empresa', async () => {
@@ -134,8 +134,12 @@ describe('isolamento multi-tenant', () => {
       .get('/api/v1/cost-centers')
       .set(auth(tokens.managerB));
 
-    expect(centersA.body.map((item: { code: string }) => item.code)).toEqual(['CC-A']);
-    expect(centersB.body.map((item: { code: string }) => item.code)).toEqual(['CC-B']);
+    expect(centersA.body.map((item: { code: string }) => item.code)).toEqual([
+      'CC-A',
+    ]);
+    expect(centersB.body.map((item: { code: string }) => item.code)).toEqual([
+      'CC-B',
+    ]);
 
     const summaryA = await request(server)
       .get('/api/v1/dashboard/summary')

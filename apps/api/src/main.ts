@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { ConfigService } from '@nestjs/config';
 import { createApp } from './app.js';
-import { Env } from './config/env.js';
+import type { Env } from './config/env.js';
 
 async function bootstrap() {
   const app = await createApp();

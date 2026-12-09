@@ -86,8 +86,14 @@ async function seedExpenseWithAudit(params: {
   spec: SeedExpenseSpec;
   receiptUrl: string;
 }) {
-  const { organizationId, authorId, managerId, costCenterId, spec, receiptUrl } =
-    params;
+  const {
+    organizationId,
+    authorId,
+    managerId,
+    costCenterId,
+    spec,
+    receiptUrl,
+  } = params;
 
   if (!Number.isInteger(spec.amountCents) || spec.amountCents <= 0) {
     throw new Error(`amountCents inválido na despesa ${spec.id}`);
@@ -141,17 +147,17 @@ async function seedExpenseWithAudit(params: {
       note: string | null;
       createdAt: Date;
     }> = [
-        {
-          organizationId,
-          expenseId: spec.id,
-          actorId: authorId,
-          action: AuditAction.CREATED,
-          fromStatus: null,
-          toStatus: ExpenseStatus.PENDING,
-          note: 'Despesa registrada pelo colaborador',
-          createdAt,
-        },
-      ];
+      {
+        organizationId,
+        expenseId: spec.id,
+        actorId: authorId,
+        action: AuditAction.CREATED,
+        fromStatus: null,
+        toStatus: ExpenseStatus.PENDING,
+        note: 'Despesa registrada pelo colaborador',
+        createdAt,
+      },
+    ];
 
     if (
       spec.status === ExpenseStatus.APPROVED ||
@@ -244,7 +250,11 @@ async function main() {
 
   const jrCostCentersData = [
     { code: 'CC-COM', name: 'Novos Clientes', monthlyBudgetCents: 500000 },
-    { code: 'CC-OPS', name: 'Implantação e Suporte', monthlyBudgetCents: 800000 },
+    {
+      code: 'CC-OPS',
+      name: 'Implantação e Suporte',
+      monthlyBudgetCents: 800000,
+    },
     { code: 'CC-ADM', name: 'Administrativo', monthlyBudgetCents: 300000 },
   ];
 
@@ -277,7 +287,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 1),
       costCenterCode: 'CC-COM',
       title: 'Almoço com cliente novo em Goiânia',
-      description: 'Reunião presencial para levantamento de requisitos e início da implantação',
+      description:
+        'Reunião presencial para levantamento de requisitos e início da implantação',
       amountCents: 18590,
       category: ExpenseCategory.FOOD,
       status: ExpenseStatus.PENDING,
@@ -287,7 +298,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 2),
       costCenterCode: 'CC-OPS',
       title: 'Combustível para acompanhamento em Aparecida de Goiânia',
-      description: 'Deslocamento da equipe para acompanhamento da implantação do sistema',
+      description:
+        'Deslocamento da equipe para acompanhamento da implantação do sistema',
       amountCents: 24500,
       category: ExpenseCategory.TRANSPORT,
       status: ExpenseStatus.PENDING,
@@ -297,7 +309,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 3),
       costCenterCode: 'CC-OPS',
       title: 'Diária de hotel em Anápolis',
-      description: 'Hospedagem da equipe durante implantação e treinamento dos usuários',
+      description:
+        'Hospedagem da equipe durante implantação e treinamento dos usuários',
       amountCents: 42000,
       category: ExpenseCategory.LODGING,
       status: ExpenseStatus.PENDING,
@@ -307,7 +320,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 4),
       costCenterCode: 'CC-COM',
       title: 'Café da manhã com prospects em Trindade',
-      description: 'Primeira reunião com grupo interessado em implantação regional',
+      description:
+        'Primeira reunião com grupo interessado em implantação regional',
       amountCents: 6720,
       category: ExpenseCategory.FOOD,
       status: ExpenseStatus.PENDING,
@@ -327,7 +341,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 6),
       costCenterCode: 'CC-ADM',
       title: 'Cabos e adaptadores para demonstrações',
-      description: 'Reposição de equipamentos para apresentações e treinamentos',
+      description:
+        'Reposição de equipamentos para apresentações e treinamentos',
       amountCents: 13990,
       category: ExpenseCategory.SUPPLIES,
       status: ExpenseStatus.APPROVED,
@@ -377,7 +392,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 11),
       costCenterCode: 'CC-COM',
       title: 'Jantar durante viagem de implantação em Formosa',
-      description: 'Jantar fora do horário comercial após treinamento de usuários',
+      description:
+        'Jantar fora do horário comercial após treinamento de usuários',
       amountCents: 29500,
       category: ExpenseCategory.FOOD,
       status: ExpenseStatus.REJECTED,
@@ -412,7 +428,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 14),
       costCenterCode: 'CC-OPS',
       title: 'Pedágios rota Goiânia-Anápolis',
-      description: 'Viagem da equipe para acompanhamento da implantação em Anápolis',
+      description:
+        'Viagem da equipe para acompanhamento da implantação em Anápolis',
       amountCents: 16440,
       category: ExpenseCategory.TRANSPORT,
       status: ExpenseStatus.PAID,
@@ -422,7 +439,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 15),
       costCenterCode: 'CC-COM',
       title: 'Passagem aérea Goiânia-Brasília',
-      description: 'Visita presencial para implantação do software em cliente de Brasília',
+      description:
+        'Visita presencial para implantação do software em cliente de Brasília',
       amountCents: 89000,
       category: ExpenseCategory.TRANSPORT,
       status: ExpenseStatus.PAID,
@@ -442,7 +460,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 17),
       costCenterCode: 'CC-ADM',
       title: 'Impressão e encadernação de guias de uso',
-      description: 'Manuais entregues ao cliente durante implantação em Novo Brasil',
+      description:
+        'Manuais entregues ao cliente durante implantação em Novo Brasil',
       amountCents: 8550,
       category: ExpenseCategory.SUPPLIES,
       status: ExpenseStatus.PAID,
@@ -462,7 +481,8 @@ async function main() {
       id: deterministicUuid(JR_SISTEMAS_UUID_PREFIX, 19),
       costCenterCode: 'CC-OPS',
       title: 'Locação de van para transporte da equipe',
-      description: 'Veículo para deslocamento conjunto em implantação em Catalão',
+      description:
+        'Veículo para deslocamento conjunto em implantação em Catalão',
       amountCents: 38500,
       category: ExpenseCategory.TRANSPORT,
       status: ExpenseStatus.PAID,
@@ -540,7 +560,11 @@ async function main() {
   );
 
   const pjCostCentersData = [
-    { code: 'CC-LOG', name: 'Implantação Regional', monthlyBudgetCents: 1000000 },
+    {
+      code: 'CC-LOG',
+      name: 'Implantação Regional',
+      monthlyBudgetCents: 1000000,
+    },
     { code: 'CC-VND', name: 'Novos Clientes', monthlyBudgetCents: 600000 },
   ];
 
@@ -573,7 +597,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 1),
       costCenterCode: 'CC-LOG',
       title: 'Combustível para implantação Goiânia-Aparecida',
-      description: 'Deslocamento da equipe técnica para ativação do sistema em Aparecida de Goiânia',
+      description:
+        'Deslocamento da equipe técnica para ativação do sistema em Aparecida de Goiânia',
       amountCents: 38000,
       category: ExpenseCategory.TRANSPORT,
       status: ExpenseStatus.PENDING,
@@ -583,7 +608,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 2),
       costCenterCode: 'CC-VND',
       title: 'Café com novo cliente em Trindade',
-      description: 'Alinhamento de requisitos para implantação do software em Trindade',
+      description:
+        'Alinhamento de requisitos para implantação do software em Trindade',
       amountCents: 9450,
       category: ExpenseCategory.FOOD,
       status: ExpenseStatus.PENDING,
@@ -593,7 +619,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 3),
       costCenterCode: 'CC-VND',
       title: 'Lanche para demo técnica com o cliente',
-      description: 'Coffee break durante apresentação do produto para diretoria',
+      description:
+        'Coffee break durante apresentação do produto para diretoria',
       amountCents: 12800,
       category: ExpenseCategory.FOOD,
       status: ExpenseStatus.PENDING,
@@ -603,7 +630,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 4),
       costCenterCode: 'CC-LOG',
       title: 'Pernoite da equipe de implantação em Luziânia',
-      description: 'Hospedagem para migração de dados e treinamento em Luziânia',
+      description:
+        'Hospedagem para migração de dados e treinamento em Luziânia',
       amountCents: 26500,
       category: ExpenseCategory.LODGING,
       status: ExpenseStatus.APPROVED,
@@ -613,7 +641,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 5),
       costCenterCode: 'CC-LOG',
       title: 'Equipamentos de suporte para Iporá',
-      description: 'Compra de acessórios para configuração e treinamento no cliente',
+      description:
+        'Compra de acessórios para configuração e treinamento no cliente',
       amountCents: 21800,
       category: ExpenseCategory.SUPPLIES,
       status: ExpenseStatus.APPROVED,
@@ -633,7 +662,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 7),
       costCenterCode: 'CC-LOG',
       title: 'Compra direta de cabo para implantação em Jussara',
-      description: 'Compra direta sem nota fiscal para concluir configuração no cliente',
+      description:
+        'Compra direta sem nota fiscal para concluir configuração no cliente',
       amountCents: 11000,
       category: ExpenseCategory.OTHER,
       status: ExpenseStatus.REJECTED,
@@ -650,13 +680,15 @@ async function main() {
       category: ExpenseCategory.FOOD,
       status: ExpenseStatus.REJECTED,
       monthDay: 10,
-      rejectionReason: 'Despesa pessoal não elegível para reembolso corporativo.',
+      rejectionReason:
+        'Despesa pessoal não elegível para reembolso corporativo.',
     },
     {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 9),
       costCenterCode: 'CC-VND',
       title: 'Táxi para visita ao cliente em Goiânia',
-      description: 'Traslado da equipe até reunião de acompanhamento de implantação',
+      description:
+        'Traslado da equipe até reunião de acompanhamento de implantação',
       amountCents: 7800,
       category: ExpenseCategory.TRANSPORT,
       status: ExpenseStatus.PAID,
@@ -676,7 +708,8 @@ async function main() {
       id: deterministicUuid(PJDEV_UUID_PREFIX, 11),
       costCenterCode: 'CC-LOG',
       title: 'Hospedagem para implantação em Rio Verde',
-      description: '2 noites para acompanhamento da implantação e novos usuários em Rio Verde',
+      description:
+        '2 noites para acompanhamento da implantação e novos usuários em Rio Verde',
       amountCents: 54000,
       category: ExpenseCategory.LODGING,
       status: ExpenseStatus.PAID,

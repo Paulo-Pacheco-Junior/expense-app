@@ -27,7 +27,7 @@ Suba para **OpenCode** (Ghostty) com **`ollama/gpt-oss:20b`** (`build`, `phase`)
 - card de **fase inteira** (`expense-app.md` §9): `shared` + `api` + Prisma + testes/CI;
 - loop longo de **terminal** (migrate, seed, `pnpm test`, docker);
 - vários apps (`web`/`mobile`) no mesmo card;
-- quiser **zero crédito** de nuvem numa sessão agentic pesada.
+- quiser **zero crédito** de nuvem em uma sessão agentic pesada.
 
 **OpenCode** é o runtime **local** preferido para esses picos — não substitui o editor econômico do dia a dia.
 

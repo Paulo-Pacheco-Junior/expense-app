@@ -27,7 +27,8 @@ export function isIdempotencyConflict(error: unknown): boolean {
   const joined = fields.join(' ').toLowerCase();
   const hasOrganization =
     fields.includes('organizationId') || joined.includes('organizationid');
-  const hasKey = fields.includes('key') || /(?:^|[_\s.])key(?:$|[_\s.])/.test(joined);
+  const hasKey =
+    fields.includes('key') || /(?:^|[_\s.])key(?:$|[_\s.])/.test(joined);
 
   return hasOrganization && hasKey;
 }

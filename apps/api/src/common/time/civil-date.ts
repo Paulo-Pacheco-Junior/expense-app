@@ -93,15 +93,7 @@ export function expenseDateForSaoPauloMonthDay(
     0,
     TIME_ZONE,
   );
-  const start = zonedLocalToUtc(
-    local.year,
-    local.month,
-    1,
-    0,
-    0,
-    0,
-    TIME_ZONE,
-  );
+  const start = zonedLocalToUtc(local.year, local.month, 1, 0, 0, 0, TIME_ZONE);
   const daysInMonth = Math.round(
     (endExclusive - start) / (24 * 60 * 60 * 1000),
   );

@@ -164,7 +164,10 @@ export class ExpensesService {
       }
     }
 
-    await this.assertActiveCostCenter(user.organizationId, normalized.costCenterId);
+    await this.assertActiveCostCenter(
+      user.organizationId,
+      normalized.costCenterId,
+    );
 
     try {
       const expense = await this.persistNewExpense(
@@ -277,9 +280,7 @@ export class ExpensesService {
             key: idempotencyKey,
             bodyHash,
             statusCode: HttpStatus.CREATED,
-            responseBody: toExpenseDTO(
-              created,
-            ) as unknown as Prisma.InputJsonValue,
+            responseBody: toExpenseDTO(created),
           },
         });
       }
