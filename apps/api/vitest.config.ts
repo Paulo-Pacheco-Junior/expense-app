@@ -42,7 +42,7 @@ export default defineConfig({
           env: {
             NODE_ENV: 'test',
             DATABASE_URL: TEST_DATABASE_URL,
-            JWT_SECRET: 'test-secret-key-at-least-8',
+            JWT_SECRET: 'test-secret-key-with-at-least-32-chars',
             STORAGE_PROVIDER: 'local',
             API_PUBLIC_URL: 'http://localhost:3333',
           },

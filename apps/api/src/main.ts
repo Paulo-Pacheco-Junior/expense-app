@@ -5,6 +5,7 @@ import type { Env } from './config/env.js';
 
 async function bootstrap() {
   const app = await createApp();
+  app.enableShutdownHooks();
   const configService = app.get(ConfigService<Env, true>);
   const port = configService.get('PORT', { infer: true });
 
