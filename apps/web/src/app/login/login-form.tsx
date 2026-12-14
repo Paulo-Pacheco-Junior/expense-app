@@ -13,6 +13,8 @@ import { Separator } from '@/components/ui/separator';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { sessionResponseSchema } from '@expenseapp/shared/session';
 
+const demoEnabled = process.env.NEXT_PUBLIC_DEMO === 'true';
+
 const DEMO_PASSWORD = '123456';
 
 const DEMOS = [
@@ -107,24 +109,28 @@ export function LoginForm() {
       <Button type="submit" disabled={pending}>
         Entrar
       </Button>
-      <Separator />
-      <p className="text-sm text-muted-foreground">
-        Cada botão entra em uma organização diferente. A senha de demonstração é
-        123456.
-      </p>
-      {DEMOS.map((demo) => (
-        <Button
-          key={demo.email}
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={() => {
-            void signIn({ email: demo.email, password: DEMO_PASSWORD });
-          }}
-        >
-          {demo.label}
-        </Button>
-      ))}
+      {demoEnabled ? (
+        <>
+          <Separator />
+          <p className="text-sm text-muted-foreground">
+            Cada botão entra em uma organização diferente. A senha de
+            demonstração é 123456.
+          </p>
+          {DEMOS.map((demo) => (
+            <Button
+              key={demo.email}
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                void signIn({ email: demo.email, password: DEMO_PASSWORD });
+              }}
+            >
+              {demo.label}
+            </Button>
+          ))}
+        </>
+      ) : null}
     </form>
   );
 }
