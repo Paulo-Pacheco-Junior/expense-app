@@ -5,7 +5,7 @@ import { createContext, use, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ApiError, UNAUTHORIZED_EVENT, apiRequest } from '@/lib/api-client';
-import type { SessionUser } from '@/lib/contracts';
+import type { SessionUser } from '@expenseapp/shared/session';
 
 type AuthContextValue = {
   user: SessionUser;

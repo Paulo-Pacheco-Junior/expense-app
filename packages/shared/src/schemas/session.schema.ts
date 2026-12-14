@@ -1,6 +1,6 @@
-import { authUserSchema } from '@expenseapp/shared/auth-user';
-import type { AuthUser } from '@expenseapp/shared/auth-user';
 import { z } from 'zod';
+import { authUserSchema } from './auth-user.schema.js';
+import type { AuthUser } from './auth-user.schema.js';
 
 export const sessionResponseSchema = z.object({
   user: authUserSchema,

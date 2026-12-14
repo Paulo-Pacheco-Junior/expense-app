@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ApiUrlMissingError, apiFetch } from '@/lib/api-server';
 import { setSessionCookie } from '@/lib/auth-cookie';
-import { sessionResponseSchema } from '@/lib/contracts';
+import { sessionResponseSchema } from '@expenseapp/shared/session';
 import { isTrustedPostOrigin } from '@/lib/csrf';
 import { readTokenExpiry } from '@/lib/jwt';
 

@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { sessionResponseSchema } from '@/lib/contracts';
+import { sessionResponseSchema } from '@expenseapp/shared/session';
 
 const DEMO_PASSWORD = '123456';
 
