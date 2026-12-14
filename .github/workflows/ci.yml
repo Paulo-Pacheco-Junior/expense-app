@@ -32,7 +32,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5433/expenseapp_test
-      JWT_SECRET: ci-test-secret
+      JWT_SECRET: ci-test-secret-with-at-least-32-chars
       NODE_ENV: test
       STORAGE_PROVIDER: local
       API_PUBLIC_URL: http://localhost:3333

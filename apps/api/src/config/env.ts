@@ -6,7 +6,7 @@ export const envSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3333),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatória'),
-  JWT_SECRET: z.string().min(8, 'JWT_SECRET deve ter no mínimo 8 caracteres'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET deve ter no mínimo 32 caracteres'),
   STORAGE_PROVIDER: z.enum(['local', 'r2', 's3']).default('local'),
   API_PUBLIC_URL: z.string().url().default('http://localhost:3333'),
   SWAGGER_ENABLED: z.enum(['true', 'false']).optional(),
