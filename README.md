@@ -38,4 +38,19 @@ pnpm --filter @expenseapp/web dev
 
 O painel sobe em `http://localhost:3000` e fala com a API em `:3333` pelo BFF do Next. Contas demo de gestor, senha `123456`: `gestor@jrsistemas.com.br` e `gestor@pjdev.com.br`.
 
+> **Botões de acesso demo:** aparecem apenas com `NEXT_PUBLIC_DEMO=true` em `apps/web/.env.local` (o valor é inlinado no build do Next). Sem o flag, o login manual com as credenciais acima continua funcionando.
+>
+> **JWT_SECRET:** a API exige no mínimo 32 caracteres (validado em `apps/api/src/config/env.ts`).
+
 Para verificação por fase, use [`.agents/skills/verify-phase/SKILL.md`](.agents/skills/verify-phase/SKILL.md).
+
+## Hardening e débitos conhecidos
+
+Itens conscientes para produção; nenhum bloqueia a demonstração.
+
+| Item | Status | Observação |
+| --- | --- | --- |
+| Rate limit no login | Pendente | Sem `@nestjs/throttler`. Adicionar ~5 req/min por IP em `POST /auth/login` e mapear `429` no `AllExceptionsFilter` (hoje cairia em `HTTP_ERROR`). |
+| Refresh/revogação de sessão | Pendente | Access token de 1h; o logout limpa o cookie, mas não revoga o JWT. |
+| Upload de comprovantes | Pendente | Aceita o MIME declarado pelo cliente e serve arquivos públicos em `/uploads`; endurecer com magic bytes e serving autenticado. |
+| Observabilidade | Pendente | Sem request-id, métricas ou logging estruturado. |
