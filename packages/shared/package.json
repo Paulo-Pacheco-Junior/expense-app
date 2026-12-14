@@ -17,6 +17,10 @@
     "./auth-user": {
       "types": "./dist/schemas/auth-user.schema.d.ts",
       "default": "./dist/schemas/auth-user.schema.js"
+    },
+    "./session": {
+      "types": "./dist/schemas/session.schema.d.ts",
+      "default": "./dist/schemas/session.schema.js"
     }
   },
   "scripts": {
