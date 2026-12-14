@@ -32,6 +32,7 @@ Mapa completo: [`docs/AI-FIRST.md`](docs/AI-FIRST.md).
 - API: `pnpm --filter @expenseapp/api typecheck && pnpm --filter @expenseapp/api build`
 - Prisma: `pnpm --filter @expenseapp/api exec prisma migrate dev` | `pnpm --filter @expenseapp/api exec prisma db seed`
 - Monorepo global: `pnpm typecheck` | `pnpm lint` | `pnpm format:check` | `pnpm build`
+- Verificação completa: `pnpm verify`
 
 ## Convenções para Economia de Contexto
 
