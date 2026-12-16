@@ -354,6 +354,49 @@ describe('fluxo de despesas', () => {
     }
   });
 
+  it('exporta CSV respeitando status, centro de custo e busca', async () => {
+    await request(server)
+      .post('/api/v1/expenses')
+      .set(auth(tokens.employeeA))
+      .send(
+        expensePayload(IDS.ccA, {
+          title: 'Exportar Almoco Filtrado',
+          amountCents: 100,
+        }),
+      );
+    const approved = await request(server)
+      .post('/api/v1/expenses')
+      .set(auth(tokens.employeeA))
+      .send(
+        expensePayload(IDS.ccA, {
+          title: 'Exportar Almoco Aprovado',
+          amountCents: 200,
+        }),
+      );
+    await request(server)
+      .patch(`/api/v1/expenses/${approved.body.id}/approve`)
+      .set(auth(tokens.managerA));
+    await request(server)
+      .post('/api/v1/expenses')
+      .set(auth(tokens.employeeA))
+      .send(expensePayload(IDS.ccA, { title: 'Gasto fora da busca' }));
+
+    const response = await request(server)
+      .get('/api/v1/expenses/export')
+      .query({
+        status: 'PENDING',
+        costCenterId: IDS.ccA,
+        search: 'Exportar Almoco',
+      })
+      .set(auth(tokens.managerA));
+
+    expect(response.status).toBe(200);
+    expect(response.text.charCodeAt(0)).toBe(0xfeff);
+    expect(response.text).toContain('Exportar Almoco Filtrado');
+    expect(response.text).not.toContain('Exportar Almoco Aprovado');
+    expect(response.text).not.toContain('Gasto fora da busca');
+  });
+
   it('resume o mês e exporta CSV com BOM', async () => {
     const title = `Relatorio Alfa ${randomUUID()}`;
     await request(server)

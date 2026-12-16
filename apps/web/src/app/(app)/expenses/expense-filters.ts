@@ -1,9 +1,14 @@
 import {
   EXPENSE_SEARCH_MAX_LENGTH,
   expenseStatusSchema,
+  exportExpensesQuerySchema,
   listExpensesQuerySchema,
 } from '@expenseapp/shared';
-import type { ExpenseStatus, ListExpensesQuery } from '@expenseapp/shared';
+import type {
+  ExpenseStatus,
+  ExportExpensesQuery,
+  ListExpensesQuery,
+} from '@expenseapp/shared';
 import { z } from 'zod';
 
 const uuidSchema = z.string().uuid();
@@ -104,10 +109,34 @@ export function toListQuery(filters: ExpenseListFilters): ListExpensesQuery {
   });
 }
 
+export function toExportQuery(
+  filters: ExpenseListFilters,
+): ExportExpensesQuery {
+  return exportExpensesQuerySchema.parse({
+    status: filters.status,
+    costCenterId: filters.costCenterId,
+    search: filters.search,
+  });
+}
+
 export function serializeListQuery(query: ListExpensesQuery): string {
   const params = new URLSearchParams();
   params.set('page', String(query.page));
   params.set('limit', String(query.limit));
+  if (query.status) {
+    params.set('status', query.status);
+  }
+  if (query.costCenterId) {
+    params.set('costCenterId', query.costCenterId);
+  }
+  if (query.search) {
+    params.set('search', query.search);
+  }
+  return params.toString();
+}
+
+export function serializeExportQuery(query: ExportExpensesQuery): string {
+  const params = new URLSearchParams();
   if (query.status) {
     params.set('status', query.status);
   }

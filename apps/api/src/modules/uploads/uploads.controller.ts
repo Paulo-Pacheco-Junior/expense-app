@@ -26,7 +26,10 @@ export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
   @Post('receipt')
-  @ApiOperation({ summary: 'Envia o comprovante e retorna a URL pública' })
+  @ApiOperation({
+    summary:
+      'Envia o comprovante e retorna o identificador/URL lógica; os bytes são servidos por GET /api/v1/expenses/:id/receipt',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {

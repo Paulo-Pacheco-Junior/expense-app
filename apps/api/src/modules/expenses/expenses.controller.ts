@@ -106,6 +106,25 @@ export class ExpensesController {
     return this.expensesService.findById(user, id);
   }
 
+  @Get(':id/receipt')
+  @ApiOperation({
+    summary:
+      'Devolve os bytes do comprovante, com a mesma regra de acesso do detalhe',
+  })
+  async findReceipt(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUuidPipe) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const receipt = await this.expensesService.readReceipt(user, id);
+    res
+      .status(HttpStatus.OK)
+      .setHeader('Content-Type', receipt.contentType)
+      .setHeader('X-Content-Type-Options', 'nosniff')
+      .setHeader('Cache-Control', 'no-store')
+      .send(receipt.file);
+  }
+
   @Patch(':id/approve')
   @Roles('MANAGER')
   @ApiOperation({ summary: 'Aprova uma despesa pendente' })

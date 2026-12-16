@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
@@ -49,9 +48,6 @@ export async function createApp(): Promise<NestExpressApplication> {
   app.enableCors();
 
   app.setGlobalPrefix('api/v1');
-
-  const uploadsDir = path.resolve(process.cwd(), 'uploads');
-  app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
 
   app.useGlobalFilters(new AllExceptionsFilter());
 

@@ -9,8 +9,13 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CostCenterDTO, ExpenseListItemDTO } from '@expenseapp/shared';
-import { ApiError } from '@/lib/api-client';
+import type {
+  CostCenterDTO,
+  ExpenseDetailDTO,
+  ExpenseListItemDTO,
+  ExpenseStatus,
+} from '@expenseapp/shared';
+import { ApiError, UNAUTHORIZED_EVENT } from '@/lib/api-client';
 import { ExpensesTable, shouldRetryExpenses } from './expenses-table';
 import { SEARCH_DEBOUNCE_MS } from './use-expense-filters-sync';
 
@@ -125,6 +130,60 @@ function expenseForCostCenter(center: CostCenterDTO): ExpenseListItemDTO {
   };
 }
 
+function reviewDetail(status: ExpenseStatus): ExpenseDetailDTO {
+  const auditLogs: ExpenseDetailDTO['auditLogs'] = [
+    {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa11',
+      organizationId: COST_CENTER.organizationId,
+      expenseId: EXPENSE_LIST_ITEM.id,
+      actorId: EXPENSE_LIST_ITEM.userId,
+      action: 'CREATED',
+      fromStatus: null,
+      toStatus: 'PENDING',
+      note: null,
+      createdAt: '2026-12-01T13:00:00.000Z',
+      actor: EXPENSE_LIST_ITEM.user,
+    },
+  ];
+  if (status === 'APPROVED' || status === 'PAID') {
+    auditLogs.push({
+      ...auditLogs[0],
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa12',
+      action: 'APPROVED',
+      fromStatus: 'PENDING',
+      toStatus: 'APPROVED',
+    });
+  }
+  if (status === 'REJECTED') {
+    auditLogs.push({
+      ...auditLogs[0],
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa13',
+      action: 'REJECTED',
+      fromStatus: 'PENDING',
+      toStatus: 'REJECTED',
+      note: 'Fora da política',
+    });
+  }
+  if (status === 'PAID') {
+    auditLogs.push({
+      ...auditLogs[0],
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa14',
+      action: 'PAID',
+      fromStatus: 'APPROVED',
+      toStatus: 'PAID',
+    });
+  }
+
+  return {
+    ...EXPENSE_LIST_ITEM,
+    status,
+    description: 'Reunião comercial',
+    rejectionReason: status === 'REJECTED' ? 'Fora da política' : null,
+    costCenter: COST_CENTER,
+    auditLogs,
+  };
+}
+
 type Meta = {
   page: number;
   limit: number;
@@ -142,6 +201,13 @@ function defaultResponse(url: URL) {
     data: [],
     meta: { page, limit, total: 0, totalPages: 0 },
   };
+}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }
 
 function pagedResponse(url: URL) {
@@ -212,12 +278,68 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  restoreObjectUrl();
 });
 
 async function advanceSearchDebounce() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
   });
+}
+
+const originalCreateObjectURL: ((blob: Blob) => string) | undefined =
+  URL.createObjectURL;
+const originalRevokeObjectURL: ((url: string) => void) | undefined =
+  URL.revokeObjectURL;
+
+/**
+ * jsdom não implementa URL.createObjectURL; substituímos por mocks e
+ * capturamos o anchor clicado para inspecionar o download disparado.
+ */
+function anchorFromClickMock(
+  click: ReturnType<typeof stubObjectUrl>['click'],
+): HTMLAnchorElement | null {
+  const el = click.mock.instances.at(-1) as HTMLAnchorElement | undefined;
+  return el instanceof HTMLAnchorElement ? el : null;
+}
+
+function stubObjectUrl() {
+  const createObjectURL = vi.fn((_blob: Blob) => 'blob:despesas-csv');
+  const revokeObjectURL = vi.fn((_url: string) => undefined);
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: createObjectURL,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: revokeObjectURL,
+  });
+
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => undefined);
+
+  return { createObjectURL, revokeObjectURL, click };
+}
+
+function restoreObjectUrl() {
+  for (const [name, original] of [
+    ['createObjectURL', originalCreateObjectURL],
+    ['revokeObjectURL', originalRevokeObjectURL],
+  ] as const) {
+    if (typeof original === 'function') {
+      Object.defineProperty(URL, name, {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    } else {
+      delete (URL as unknown as Record<string, unknown>)[name];
+    }
+  }
 }
 
 describe('shouldRetryExpenses', () => {
@@ -808,4 +930,421 @@ describe('ExpensesTable', () => {
     ).toBe(false);
     expect(navigation.replace).not.toHaveBeenCalled();
   });
+
+  it('exporta CSV via fetch com filtros atuais, sem paginação, e dispara o download com BOM', async () => {
+    const csv = '\uFEFFid;titulo\r\n1;Almoco com cliente\r\n';
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/expenses/export') {
+        return new Response(csv, {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+        });
+      }
+      return new Response(JSON.stringify(defaultResponse(url)), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const { createObjectURL, revokeObjectURL, click } = stubObjectUrl();
+    renderTable(
+      `page=3&status=APPROVED&costCenterId=${COST_CENTER.id}&search=foo+bar`,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+    const expectedHref = `/api/expenses/export?status=APPROVED&costCenterId=${COST_CENTER.id}&search=foo+bar`;
+    await waitFor(() => {
+      const exportCalls = fetchMock.mock.calls.filter((call) =>
+        String(call[0]).startsWith('/api/expenses/export'),
+      );
+      expect(exportCalls).toHaveLength(1);
+      expect(exportCalls[0]?.[0]).toBe(expectedHref);
+    });
+
+    await waitFor(() => expect(anchorFromClickMock(click)).not.toBeNull());
+    const downloadedAnchor = anchorFromClickMock(click);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    // O clique só acontece depois do cheque de BOM no componente; aqui
+    // confirmamos que o blob carrega os bytes completos do CSV (BOM + corpo).
+    const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+    expect(blob.type).toBe('text/csv; charset=utf-8');
+    expect(blob.size).toBe(3 + 'id;titulo\r\n1;Almoco com cliente\r\n'.length);
+    expect(downloadedAnchor?.getAttribute('download')).toBe('despesas.csv');
+    expect(downloadedAnchor?.href).toBe('blob:despesas-csv');
+    await waitFor(() =>
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:despesas-csv'),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Exportar CSV',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+  });
+
+  it('não dispara download quando CSV 200 não tem BOM UTF-8', async () => {
+    const csv = 'id;titulo\r\n1;Almoco com cliente\r\n';
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/expenses/export') {
+        return new Response(csv, {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+        });
+      }
+      return jsonResponse(defaultResponse(url), 200);
+    });
+    const { createObjectURL, click } = stubObjectUrl();
+    renderTable('status=PENDING');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'Não foi possível exportar as despesas. Tente novamente em instantes.',
+    );
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Exportar CSV',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+  });
+
+  it('não dispara download quando CSV 200 vem com Content-Type inválido', async () => {
+    const csv = '\uFEFFid;titulo\r\n1;Almoco com cliente\r\n';
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/expenses/export') {
+        return new Response(csv, {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      return jsonResponse(defaultResponse(url), 200);
+    });
+    const { createObjectURL, click } = stubObjectUrl();
+    renderTable('status=PENDING');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'Não foi possível exportar as despesas. Tente novamente em instantes.',
+    );
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Exportar CSV',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+  });
+
+  it('mostra erro e reabilita o botão em falha de rede na exportação', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/expenses/export') {
+        throw new Error('timeout');
+      }
+      return jsonResponse(defaultResponse(url), 200);
+    });
+    const { createObjectURL, click } = stubObjectUrl();
+    renderTable('status=PENDING');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'API indisponível.',
+    );
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Exportar CSV',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+  });
+
+  it('emite evento de sessão expirada e mostra erro em 401 na exportação', async () => {
+    const listener = vi.fn();
+    window.addEventListener(UNAUTHORIZED_EVENT, listener);
+    try {
+      fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), 'http://localhost');
+        if (url.pathname === '/api/expenses/export') {
+          return jsonResponse(
+            { code: 'UNAUTHORIZED', message: 'Sessão expirada.' },
+            401,
+          );
+        }
+        return jsonResponse(defaultResponse(url), 200);
+      });
+      const { createObjectURL, click } = stubObjectUrl();
+      renderTable('status=PENDING');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+      expect(await screen.findByRole('alert')).toHaveProperty(
+        'textContent',
+        'A sessão expirou. Entre de novo para continuar.',
+      );
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(createObjectURL).not.toHaveBeenCalled();
+      expect(click).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(
+          (
+            screen.getByRole('button', {
+              name: 'Exportar CSV',
+            }) as HTMLButtonElement
+          ).disabled,
+        ).toBe(false),
+      );
+    } finally {
+      window.removeEventListener(UNAUTHORIZED_EVENT, listener);
+    }
+  });
+
+  it('ignora dois cliques rápidos em Exportar CSV no mesmo tick', async () => {
+    let resolveExport: ((response: Response) => void) | undefined;
+    const exportRequests: string[] = [];
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/expenses/export') {
+        exportRequests.push(String(input));
+        return new Promise<Response>((resolve) => {
+          resolveExport = resolve;
+        });
+      }
+      return Promise.resolve(jsonResponse(defaultResponse(url), 200));
+    });
+    const { createObjectURL, revokeObjectURL } = stubObjectUrl();
+    renderTable('status=PENDING');
+    const button = screen.getByRole('button', {
+      name: 'Exportar CSV',
+    }) as HTMLButtonElement;
+
+    act(() => {
+      button.click();
+      button.click();
+    });
+
+    await waitFor(() => expect(exportRequests).toHaveLength(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(exportRequests).toHaveLength(1);
+
+    await act(async () => {
+      resolveExport?.(
+        new Response('\uFEFFid;titulo\r\n1;Almoco com cliente\r\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+        }),
+      );
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:despesas-csv'),
+    );
+    expect(exportRequests).toHaveLength(1);
+    await waitFor(() => expect(button.disabled).toBe(false));
+  });
+
+  it.each([
+    {
+      label: 'API fora do ar',
+      status: 503,
+      body: {
+        code: 'API_UNAVAILABLE',
+        message: 'API indisponível.',
+        details: null,
+      },
+      expected: 'API indisponível.',
+    },
+    {
+      label: 'sessão expirada',
+      status: 401,
+      body: {
+        code: 'UNAUTHORIZED',
+        message: 'Sessão expirada.',
+        details: null,
+      },
+      expected: 'A sessão expirou. Entre de novo para continuar.',
+    },
+    {
+      label: 'erro de validação da API',
+      status: 400,
+      body: {
+        code: 'EXPORT_LIMIT_EXCEEDED',
+        message:
+          'A exportação excede o limite de 1000 linhas. Aplique filtros.',
+        details: null,
+      },
+      expected: 'A exportação excede o limite de 1000 linhas. Aplique filtros.',
+    },
+  ])(
+    'mostra a mensagem de erro e não baixa arquivo quando o BFF responde $label',
+    async ({ status, body, expected }) => {
+      fetchMock.mockImplementation(async () => jsonResponse(body, status));
+      const { createObjectURL, click } = stubObjectUrl();
+      renderTable('status=PENDING');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+      expect(await screen.findByRole('alert')).toHaveProperty(
+        'textContent',
+        expected,
+      );
+      expect(createObjectURL).not.toHaveBeenCalled();
+      expect(click).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(
+          (
+            screen.getByRole('button', {
+              name: 'Exportar CSV',
+            }) as HTMLButtonElement
+          ).disabled,
+        ).toBe(false),
+      );
+    },
+  );
+
+  it.each<{
+    action: 'approve' | 'reject' | 'pay';
+    initialStatus: ExpenseStatus;
+    finalStatus: ExpenseStatus;
+    statusLabel: string;
+    auditLabel: string;
+  }>([
+    {
+      action: 'approve',
+      initialStatus: 'PENDING',
+      finalStatus: 'APPROVED',
+      statusLabel: 'Aprovada',
+      auditLabel: 'Despesa aprovada',
+    },
+    {
+      action: 'reject',
+      initialStatus: 'PENDING',
+      finalStatus: 'REJECTED',
+      statusLabel: 'Rejeitada',
+      auditLabel: 'Despesa rejeitada',
+    },
+    {
+      action: 'pay',
+      initialStatus: 'APPROVED',
+      finalStatus: 'PAID',
+      statusLabel: 'Paga',
+      auditLabel: 'Despesa marcada como paga',
+    },
+  ])(
+    'atualiza lista e detalhe após $action',
+    async ({ action, initialStatus, finalStatus, statusLabel, auditLabel }) => {
+      let currentStatus = initialStatus;
+      responseFor = (url) => {
+        if (url.pathname === '/api/expenses') {
+          return {
+            data: [{ ...EXPENSE_LIST_ITEM, status: currentStatus }],
+            meta: {
+              page: Number(url.searchParams.get('page') ?? '1'),
+              limit: 20,
+              total: 60,
+              totalPages: 3,
+            },
+          };
+        }
+        if (url.pathname === `/api/expenses/${EXPENSE_LIST_ITEM.id}`) {
+          return reviewDetail(currentStatus);
+        }
+        if (
+          url.pathname === `/api/expenses/${EXPENSE_LIST_ITEM.id}/${action}`
+        ) {
+          currentStatus = finalStatus;
+          return { ...EXPENSE_LIST_ITEM, status: currentStatus };
+        }
+        throw new Error(`URL inesperada: ${url.pathname}`);
+      };
+      renderTable('page=2&search=foo');
+
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: `Conferir ${EXPENSE_LIST_ITEM.title}`,
+        }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      if (action === 'reject') {
+        fireEvent.click(
+          await within(dialog).findByRole('button', { name: 'Rejeitar' }),
+        );
+        fireEvent.change(within(dialog).getByLabelText('Motivo da rejeição'), {
+          target: { value: 'Fora da política' },
+        });
+        fireEvent.click(
+          within(dialog).getByRole('button', { name: 'Confirmar rejeição' }),
+        );
+      } else {
+        fireEvent.click(
+          await within(dialog).findByRole('button', {
+            name: action === 'approve' ? 'Aprovar' : 'Marcar como paga',
+          }),
+        );
+      }
+
+      expect(await within(dialog).findByText(auditLabel)).toBeTruthy();
+      await waitFor(() => {
+        const row = screen.getByRole('row', {
+          name: new RegExp(EXPENSE_LIST_ITEM.title),
+          hidden: true,
+        });
+        expect(within(row).getByText(statusLabel)).toBeTruthy();
+      });
+
+      const mutationCalls = fetchMock.mock.calls.filter(
+        (call) => (call[1] as RequestInit | undefined)?.method === 'PATCH',
+      );
+      expect(mutationCalls).toHaveLength(1);
+      expect(String(mutationCalls[0]?.[0])).toContain(
+        `/api/expenses/${EXPENSE_LIST_ITEM.id}/${action}`,
+      );
+      if (action === 'reject') {
+        expect(
+          JSON.parse(String((mutationCalls[0]?.[1] as RequestInit).body)),
+        ).toEqual({ reason: 'Fora da política' });
+      }
+
+      const currentListRequests = fetchMock.mock.calls.filter((call) => {
+        const url = new URL(String(call[0]), 'http://localhost');
+        return (
+          url.pathname === '/api/expenses' &&
+          url.search === '?page=2&limit=20&search=foo'
+        );
+      });
+      expect(currentListRequests.length).toBeGreaterThanOrEqual(2);
+      expect(navigation.search).toBe('page=2&search=foo');
+      expect(navigation.push).not.toHaveBeenCalled();
+      expect(navigation.replace).not.toHaveBeenCalled();
+    },
+  );
 });

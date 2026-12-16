@@ -6,7 +6,9 @@ import {
   hasActiveExpenseFilters,
   parseExpenseFilters,
   serializeExpenseFilters,
+  serializeExportQuery,
   serializeListQuery,
+  toExportQuery,
   toListQuery,
 } from './expense-filters';
 
@@ -245,5 +247,29 @@ describe('serializeListQuery', () => {
     expect(serializeListQuery(toListQuery({ page: 1 }))).toBe(
       'page=1&limit=20',
     );
+  });
+});
+
+describe('exportação de despesas', () => {
+  it('mantém os filtros atuais sem enviar paginação', () => {
+    const query = toExportQuery({
+      page: 3,
+      status: 'APPROVED',
+      costCenterId: COST_CENTER_ID,
+      search: 'foo bar',
+    });
+
+    expect(query).toEqual({
+      status: 'APPROVED',
+      costCenterId: COST_CENTER_ID,
+      search: 'foo bar',
+    });
+    expect(serializeExportQuery(query)).toBe(
+      `status=APPROVED&costCenterId=${COST_CENTER_ID}&search=foo+bar`,
+    );
+  });
+
+  it('exporta sem query quando não há filtros', () => {
+    expect(serializeExportQuery(toExportQuery({ page: 2 }))).toBe('');
   });
 });

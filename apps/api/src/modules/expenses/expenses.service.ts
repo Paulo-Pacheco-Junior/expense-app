@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import type {
   AuditLogDTO,
   CreateExpenseInput,
@@ -20,7 +22,10 @@ import {
   isIdempotencyKeyExpired,
 } from '../../common/interceptors/idempotency.js';
 import { AppError } from '../../common/errors/app.error.js';
-import { isAllowedReceiptUrl } from '../../common/receipts/receipt-url.js';
+import {
+  isAllowedReceiptUrl,
+  resolveReceiptPath,
+} from '../../common/receipts/receipt-url.js';
 import { toCivilNoonUtc } from '../../common/time/civil-date.js';
 import { Env } from '../../config/env.js';
 import {
@@ -84,6 +89,14 @@ function notFound(): never {
     'NOT_FOUND',
   );
 }
+
+/** Bytes do comprovante de uma despesa autorizada, com o Content-Type real. */
+export interface ExpenseReceipt {
+  file: Buffer;
+  contentType: string;
+}
+
+const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads');
 
 function toExpenseDTO(expense: Expense): ExpenseDTO {
   return {
@@ -407,6 +420,44 @@ export class ExpensesService {
     return toExpenseDetailDTO(expense);
   }
 
+  /**
+   * Devolve os bytes do comprovante da despesa autorizada. Aplica a mesma
+   * regra de acesso de `findById`: organização do JWT e, para EMPLOYEE,
+   * apenas a própria despesa. Fora disso, 404.
+   */
+  async readReceipt(
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<ExpenseReceipt> {
+    const expense = await this.prisma.expense.findFirst({
+      where: this.buildAccessWhere(user, id),
+      select: { receiptUrl: true },
+    });
+
+    if (!expense) {
+      notFound();
+    }
+
+    const resolved = resolveReceiptPath(expense.receiptUrl);
+    if (!resolved) {
+      notFound();
+    }
+
+    const filePath = path.join(
+      UPLOADS_ROOT,
+      resolved.pathname.slice('/uploads'.length),
+    );
+
+    try {
+      return {
+        file: await readFile(filePath),
+        contentType: resolved.contentType,
+      };
+    } catch {
+      notFound();
+    }
+  }
+
   async approve(user: AuthenticatedUser, id: string): Promise<ExpenseDTO> {
     return this.transition(user, id, 'APPROVED', AuditAction.APPROVED);
   }
@@ -452,6 +503,9 @@ export class ExpensesService {
       );
     }
 
+    // `receiptUrl` é o identificador/URL lógica do comprovante, não uma URL
+    // pública de download: os bytes são servidos por
+    // GET /api/v1/expenses/:id/receipt.
     const header = [
       'id',
       'titulo',

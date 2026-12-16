@@ -14,14 +14,17 @@ import type {
   ListExpensesQuery,
   PaginatedExpensesDTO,
 } from '@expenseapp/shared';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import {
   hasActiveExpenseFilters,
+  serializeExportQuery,
   serializeListQuery,
+  toExportQuery,
   toListQuery,
 } from '@/app/(app)/expenses/expense-filters';
 import type { ExpenseListFilters } from '@/app/(app)/expenses/expense-filters';
+import { ExpenseReviewSheet } from '@/app/(app)/expenses/expense-review-sheet';
 import {
   EXPENSE_CATEGORY_LABEL,
   EXPENSE_STATUS_LABEL,
@@ -55,8 +58,75 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ApiError, apiRequest } from '@/lib/api-client';
+import { ApiError, apiRequest, UNAUTHORIZED_EVENT } from '@/lib/api-client';
 import { formatBrlFromCents } from '@/lib/money';
+
+const EXPORT_CSV_FILENAME = 'despesas.csv';
+const EXPORT_CSV_REQUEST_TIMEOUT_MS = 10_000;
+const EXPORT_CSV_REVOKE_DELAY_MS = 100;
+const EXPORT_CSV_ERROR_FALLBACK =
+  'Não foi possível exportar as despesas. Tente novamente em instantes.';
+
+/**
+ * Baixa o CSV via fetch same-origin, confere status, content-type e BOM
+ * antes de disparar o download — assim um erro do BFF nunca é salvo como
+ * "despesas.csv".
+ */
+async function downloadExportCsv(href: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(href, {
+      signal: AbortSignal.timeout(EXPORT_CSV_REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    throw new Error('API indisponível.');
+  }
+
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
+
+  const contentType = (
+    response.headers.get('content-type') ?? ''
+  ).toLowerCase();
+  if (!response.ok || !contentType.includes('text/csv')) {
+    throw new Error(await exportErrorMessage(response));
+  }
+
+  // Lê os bytes brutos: text()/UTF-8 decode removeria o BOM da checagem.
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (
+    bytes.length < 3 ||
+    bytes[0] !== 0xef ||
+    bytes[1] !== 0xbb ||
+    bytes[2] !== 0xbf
+  ) {
+    throw new Error(EXPORT_CSV_ERROR_FALLBACK);
+  }
+
+  const blob = new Blob([bytes], { type: 'text/csv; charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = EXPORT_CSV_FILENAME;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  // Revoga depois do clique: no Safari a revogação síncrona pode cancelar
+  // o download antes de o browser consumir o blob.
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_CSV_REVOKE_DELAY_MS);
+}
+
+async function exportErrorMessage(response: Response): Promise<string> {
+  if (response.status === 401) {
+    return 'A sessão expirou. Entre de novo para continuar.';
+  }
+  const body: unknown = await response.json().catch(() => null);
+  const message = (body as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message.trim() !== ''
+    ? message
+    : EXPORT_CSV_ERROR_FALLBACK;
+}
 
 const expenseDateFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -194,6 +264,7 @@ export function ExpensesTable({
     clearFilters,
     goToPage,
   } = useExpenseFiltersSync();
+  const [reviewExpenseId, setReviewExpenseId] = useState<string | null>(null);
 
   const sortedCenters = useMemo(
     () =>
@@ -204,6 +275,33 @@ export function ExpensesTable({
   );
 
   const listQuery = toListQuery(filters);
+  const exportQuery = serializeExportQuery(toExportQuery(filters));
+  const exportHref = `/api/expenses/export${exportQuery ? `?${exportQuery}` : ''}`;
+  const exportLockRef = useRef(false);
+  const [exportPending, setExportPending] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function handleExportCsv() {
+    if (exportLockRef.current) {
+      return;
+    }
+    exportLockRef.current = true;
+    setExportPending(true);
+    setExportError(null);
+    try {
+      await downloadExportCsv(exportHref);
+    } catch (error) {
+      setExportError(
+        error instanceof Error && error.message
+          ? error.message
+          : EXPORT_CSV_ERROR_FALLBACK,
+      );
+    } finally {
+      exportLockRef.current = false;
+      setExportPending(false);
+    }
+  }
+
   const expensesQuery = useQuery({
     queryKey: ['expenses', serializeListQuery(listQuery)],
     queryFn: () => fetchExpenses(listQuery),
@@ -268,6 +366,26 @@ export function ExpensesTable({
   return (
     <div className="flex flex-col gap-4">
       {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+
+      <div className="flex flex-col gap-2">
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exportPending}
+            onClick={() => {
+              void handleExportCsv();
+            }}
+          >
+            {exportPending ? 'Exportando…' : 'Exportar CSV'}
+          </Button>
+        </div>
+        {exportError ? (
+          <p role="alert" className="text-right text-sm text-destructive">
+            {exportError}
+          </p>
+        ) : null}
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-2">
@@ -424,6 +542,9 @@ export function ExpensesTable({
                     <TableHead scope="col">Data da despesa</TableHead>
                     <TableHead scope="col">Lançada em</TableHead>
                     <TableHead scope="col">Centro de custo</TableHead>
+                    <TableHead scope="col">
+                      <span className="sr-only">Ações</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody
@@ -484,6 +605,19 @@ export function ExpensesTable({
                             )}
                           </span>
                         </TableCell>
+                        <TableCell>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Conferir ${expense.title}`}
+                            onClick={() => {
+                              setReviewExpenseId(expense.id);
+                            }}
+                          >
+                            Conferir
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -521,6 +655,14 @@ export function ExpensesTable({
           </CardFooter>
         </Card>
       ) : null}
+
+      <ExpenseReviewSheet
+        key={reviewExpenseId ?? 'closed'}
+        expenseId={reviewExpenseId}
+        onClose={() => {
+          setReviewExpenseId(null);
+        }}
+      />
     </div>
   );
 }

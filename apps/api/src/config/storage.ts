@@ -15,7 +15,8 @@ export interface StorableFile {
 
 export interface StorageProvider {
   /**
-   * Persist a receipt file and return its public URL.
+   * Persist a receipt file and return its logical receipt URL/identifier.
+   * Bytes are served by GET /api/v1/expenses/:id/receipt, not by this URL.
    */
   saveReceipt(file: StorableFile): Promise<string>;
 }
@@ -28,7 +29,9 @@ const MIME_EXTENSIONS: Record<string, string> = {
 
 /**
  * Local filesystem storage for development.
- * Files are written to `apps/api/uploads/receipts` and served at `/uploads`.
+ * Files are written to `apps/api/uploads/receipts` and the returned value is
+ * the logical `receiptUrl` (not a public download URL); bytes are served by
+ * `GET /api/v1/expenses/:id/receipt`.
  */
 @Injectable()
 export class LocalStorageProvider implements StorageProvider {
