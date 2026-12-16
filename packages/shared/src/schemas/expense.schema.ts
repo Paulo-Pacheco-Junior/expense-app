@@ -7,6 +7,8 @@ import {
 } from '../constants/enums.js';
 import { costCenterSchema } from './cost-center.schema.js';
 
+export const EXPENSE_SEARCH_MAX_LENGTH = 160;
+
 export const createExpenseSchema = z.object({
   costCenterId: z.string().uuid('Centro de custo inválido'),
   title: z
@@ -36,7 +38,15 @@ export const listExpensesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   status: expenseStatusSchema.optional(),
   costCenterId: z.string().uuid().optional(),
-  search: z.string().trim().min(1).optional(),
+  search: z
+    .string()
+    .trim()
+    .min(1)
+    .max(
+      EXPENSE_SEARCH_MAX_LENGTH,
+      `Busca deve ter no máximo ${EXPENSE_SEARCH_MAX_LENGTH} caracteres`,
+    )
+    .optional(),
 });
 
 export const exportExpensesQuerySchema = listExpensesQuerySchema.omit({
@@ -109,8 +119,20 @@ export const expenseDetailSchema = expenseSchema.extend({
   auditLogs: z.array(auditLogSchema),
 });
 
+export const expenseCostCenterSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  code: z.string(),
+  active: z.boolean(),
+});
+
+export const expenseListItemSchema = expenseSchema.extend({
+  user: expenseUserSummarySchema,
+  costCenter: expenseCostCenterSummarySchema,
+});
+
 export const paginatedExpensesSchema = z.object({
-  data: z.array(expenseSchema),
+  data: z.array(expenseListItemSchema),
   meta: paginationMetaSchema,
 });
 
@@ -144,7 +166,11 @@ export type PaginationMeta = z.infer<typeof paginationMetaSchema>;
 export type AuditLogDTO = z.infer<typeof auditLogSchema>;
 export type ExpenseDTO = z.infer<typeof expenseSchema>;
 export type ExpenseUserSummary = z.infer<typeof expenseUserSummarySchema>;
+export type ExpenseCostCenterSummary = z.infer<
+  typeof expenseCostCenterSummarySchema
+>;
 export type ExpenseDetailDTO = z.infer<typeof expenseDetailSchema>;
+export type ExpenseListItemDTO = z.infer<typeof expenseListItemSchema>;
 export type PaginatedExpensesDTO = z.infer<typeof paginatedExpensesSchema>;
 export type DashboardSummaryDTO = z.infer<typeof dashboardSummarySchema>;
 export type ApiErrorDTO = z.infer<typeof apiErrorSchema>;

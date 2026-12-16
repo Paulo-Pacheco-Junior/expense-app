@@ -8,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 
 const NAV = [
   { href: '/', label: 'Dashboard' },
+  { href: '/expenses', label: 'Despesas' },
   { href: '/cost-centers', label: 'Centros de custo' },
 ] as const;
 

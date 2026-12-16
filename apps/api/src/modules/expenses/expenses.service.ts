@@ -5,6 +5,7 @@ import type {
   CreateExpenseInput,
   ExpenseDetailDTO,
   ExpenseDTO,
+  ExpenseListItemDTO,
   ExportExpensesQuery,
   ListExpensesQuery,
   PaginatedExpensesDTO,
@@ -41,6 +42,22 @@ const expenseUserSelect = {
   role: true,
 } as const;
 
+/**
+ * Resumo do centro na listagem. A despesa já está filtrada por organização,
+ * então estes campos não atravessam o tenancy.
+ */
+const expenseCostCenterSelect = {
+  id: true,
+  name: true,
+  code: true,
+  active: true,
+} as const;
+
+const expenseListInclude = {
+  user: { select: expenseUserSelect },
+  costCenter: { select: expenseCostCenterSelect },
+} satisfies Prisma.ExpenseInclude;
+
 const expenseDetailInclude = {
   costCenter: true,
   user: { select: expenseUserSelect },
@@ -51,6 +68,10 @@ const expenseDetailInclude = {
     },
   },
 } satisfies Prisma.ExpenseInclude;
+
+type ExpenseListRecord = Prisma.ExpenseGetPayload<{
+  include: typeof expenseListInclude;
+}>;
 
 type ExpenseDetailRecord = Prisma.ExpenseGetPayload<{
   include: typeof expenseDetailInclude;
@@ -109,6 +130,14 @@ function toAuditLogDTO(
     note: log.note,
     createdAt: log.createdAt.toISOString(),
     actor: log.actor,
+  };
+}
+
+function toExpenseListItemDTO(expense: ExpenseListRecord): ExpenseListItemDTO {
+  return {
+    ...toExpenseDTO(expense),
+    user: expense.user,
+    costCenter: expense.costCenter,
   };
 }
 
@@ -347,11 +376,12 @@ export class ExpensesService {
         orderBy: { createdAt: 'desc' },
         skip,
         take: query.limit,
+        include: expenseListInclude,
       }),
     ]);
 
     return {
-      data: expenses.map(toExpenseDTO),
+      data: expenses.map(toExpenseListItemDTO),
       meta: {
         page: query.page,
         limit: query.limit,

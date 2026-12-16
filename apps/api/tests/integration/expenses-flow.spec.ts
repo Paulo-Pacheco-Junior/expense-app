@@ -262,6 +262,20 @@ describe('fluxo de despesas', () => {
       total: 3,
       totalPages: 2,
     });
+    for (const item of page.body.data as Array<Record<string, unknown>>) {
+      expect(item.user).toEqual({
+        id: IDS.employeeA,
+        name: 'Ana A',
+        email: EMAILS.employeeA,
+        role: 'EMPLOYEE',
+      });
+      expect(item.costCenter).toEqual({
+        id: IDS.ccA,
+        name: 'Comercial A',
+        code: 'CC-A',
+        active: true,
+      });
+    }
 
     const filtered = await request(server)
       .get('/api/v1/expenses')
@@ -269,6 +283,18 @@ describe('fluxo de despesas', () => {
       .set(auth(tokens.managerA));
     expect(filtered.body.meta.total).toBe(1);
     expect(filtered.body.data[0].title).toBe('Busca Almoco Especial');
+    expect(filtered.body.data[0].user).toMatchObject({
+      id: IDS.employeeA,
+      name: 'Ana A',
+      email: EMAILS.employeeA,
+      role: 'EMPLOYEE',
+    });
+    expect(filtered.body.data[0].costCenter).toEqual({
+      id: IDS.ccA,
+      name: 'Comercial A',
+      code: 'CC-A',
+      active: true,
+    });
 
     const search = await request(server)
       .get('/api/v1/expenses')
@@ -276,6 +302,56 @@ describe('fluxo de despesas', () => {
       .set(auth(tokens.managerA));
     expect(search.body.meta.total).toBe(1);
     expect(search.body.data[0].id).toBe(searchable.body.id);
+  });
+
+  it('lista despesas de centros de custo inativos com o resumo do centro', async () => {
+    const created = await request(server)
+      .post('/api/v1/expenses')
+      .set(auth(tokens.employeeA))
+      .send(expensePayload(IDS.ccA, { title: 'Gasto em centro inativo' }));
+    expect(created.status).toBe(201);
+
+    await prisma.costCenter.update({
+      where: { id: IDS.ccA },
+      data: { active: false },
+    });
+
+    try {
+      const list = await request(server)
+        .get('/api/v1/expenses')
+        .set(auth(tokens.managerA));
+      expect(list.status).toBe(200);
+      expect(list.body.meta.total).toBe(1);
+      expect(list.body.data[0]).toMatchObject({
+        id: created.body.id,
+        costCenterId: IDS.ccA,
+        user: { id: IDS.employeeA, name: 'Ana A', email: EMAILS.employeeA },
+        costCenter: {
+          id: IDS.ccA,
+          name: 'Comercial A',
+          code: 'CC-A',
+          active: false,
+        },
+      });
+
+      const filteredByCenter = await request(server)
+        .get('/api/v1/expenses')
+        .query({ costCenterId: IDS.ccA })
+        .set(auth(tokens.managerA));
+      expect(filteredByCenter.status).toBe(200);
+      expect(filteredByCenter.body.meta.total).toBe(1);
+      expect(filteredByCenter.body.data[0].costCenter).toEqual({
+        id: IDS.ccA,
+        name: 'Comercial A',
+        code: 'CC-A',
+        active: false,
+      });
+    } finally {
+      await prisma.costCenter.update({
+        where: { id: IDS.ccA },
+        data: { active: true },
+      });
+    }
   });
 
   it('resume o mês e exporta CSV com BOM', async () => {

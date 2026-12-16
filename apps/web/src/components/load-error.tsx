@@ -13,9 +13,11 @@ import {
 export function LoadError({
   title,
   description,
+  onRetry,
 }: {
   title: string;
   description: string;
+  onRetry?: () => void;
 }) {
   const router = useRouter();
 
@@ -26,7 +28,16 @@ export function LoadError({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Button type="button" onClick={() => router.refresh()}>
+        <Button
+          type="button"
+          onClick={() => {
+            if (onRetry) {
+              onRetry();
+              return;
+            }
+            router.refresh();
+          }}
+        >
           Tentar novamente
         </Button>
       </CardContent>
