@@ -32,6 +32,7 @@ Mapa completo: [`docs/AI-FIRST.md`](docs/AI-FIRST.md).
 - API: `pnpm --filter @expenseapp/api typecheck && pnpm --filter @expenseapp/api build`
 - Prisma: `pnpm --filter @expenseapp/api exec prisma migrate dev` | `pnpm --filter @expenseapp/api exec prisma db seed`
 - Monorepo global: `pnpm typecheck` | `pnpm lint` | `pnpm format:check` | `pnpm build`
+- Antes do commit, o hook Husky roda **Prettier + ESLint** só nos arquivos staged (`lint-staged`); após `pnpm install`, confira `.husky/pre-commit`.
 
 ## Convenções para Economia de Contexto
 
