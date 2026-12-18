@@ -72,3 +72,20 @@ jobs:
       - run: pnpm --filter @expenseapp/web typecheck
       - run: pnpm --filter @expenseapp/web test
       - run: pnpm --filter @expenseapp/web build
+
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @expenseapp/shared build
+      - run: pnpm --filter @expenseapp/mobile typecheck
+      - run: pnpm --filter @expenseapp/mobile test

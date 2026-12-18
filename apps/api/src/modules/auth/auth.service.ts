@@ -118,6 +118,29 @@ export class AuthService {
   }
 
   /**
+   * Clear the Expo push token of the authenticated user.
+   */
+  async clearPushToken(
+    userId: string,
+    organizationId: string,
+  ): Promise<UpdatePushTokenResponse> {
+    const result = await this.prisma.user.updateMany({
+      where: { id: userId, organizationId },
+      data: { expoPushToken: null },
+    });
+
+    if (result.count === 0) {
+      throw new AppError(
+        'Usuário não encontrado',
+        HttpStatus.NOT_FOUND,
+        'NOT_FOUND',
+      );
+    }
+
+    return { success: true };
+  }
+
+  /**
    * Update the Expo push token of the authenticated user.
    */
   async updatePushToken(

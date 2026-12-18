@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -51,6 +52,17 @@ export class AuthController {
       role: user.role,
       organization: user.organization,
     };
+  }
+
+  @Delete('push-token')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Remove o token de push do usuário autenticado' })
+  async clearPushToken(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<UpdatePushTokenResponse> {
+    return this.authService.clearPushToken(user.id, user.organizationId);
   }
 
   @Patch('push-token')

@@ -7,6 +7,7 @@ pnpm-lock.yaml
 .next
 next-env.d.ts
 .expo
+expo-env.d.ts
 apps/api/src/generated
 apps/api/uploads
 opencode.jsonc

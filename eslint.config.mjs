@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.next/**',
       '**/.expo/**',
+      'apps/mobile/android/**',
+      'apps/mobile/ios/**',
       'apps/api/src/generated/**',
       'apps/api/uploads/**',
       '**/next-env.d.ts',
@@ -88,6 +90,17 @@ export default tseslint.config(
     },
     rules: {
       'no-undef': 'off',
+    },
+  },
+  {
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    rules: {
+      'no-undef': 'off',
+      // Assets estáticos do React Native são importados com require().
+      '@typescript-eslint/no-require-imports': [
+        'error',
+        { allow: ['\\.png$'] },
+      ],
     },
   },
   {
