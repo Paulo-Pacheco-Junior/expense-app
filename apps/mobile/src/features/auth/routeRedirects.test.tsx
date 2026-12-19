@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react-native';
-import { Redirect, Slot } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { LoginScreen } from '@/features/auth/views/LoginScreen';
 import LoginRoute from '@/app/login';
@@ -7,7 +7,7 @@ import AppLayout from '@/app/(app)/_layout';
 
 jest.mock('expo-router', () => ({
   Redirect: jest.fn(() => null),
-  Slot: jest.fn(() => null),
+  Stack: jest.fn(() => null),
 }));
 
 jest.mock('@/features/auth/AuthProvider', () => ({
@@ -20,18 +20,18 @@ jest.mock('@/features/auth/views/LoginScreen', () => ({
 
 const mockUseAuth = jest.mocked(useAuth);
 const mockRedirect = jest.mocked(Redirect);
-const mockSlot = jest.mocked(Slot);
+const mockStack = jest.mocked(Stack);
 const mockLoginScreen = jest.mocked(LoginScreen);
 
 describe('redirecionamentos das rotas de autenticação', () => {
-  it('renderiza o Slot quando o layout do app está authenticated', async () => {
+  it('renderiza o Stack quando o layout do app está authenticated', async () => {
     mockUseAuth.mockReturnValue({
       status: 'authenticated',
     } as ReturnType<typeof useAuth>);
 
     await render(<AppLayout />);
 
-    expect(mockSlot).toHaveBeenCalledTimes(1);
+    expect(mockStack).toHaveBeenCalledTimes(1);
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
@@ -43,6 +43,7 @@ describe('redirecionamentos das rotas de autenticação', () => {
     await render(<AppLayout />);
 
     expect(mockRedirect.mock.calls[0]?.[0]).toEqual({ href: '/login' });
+    expect(mockStack).not.toHaveBeenCalled();
   });
 
   it('redireciona / quando a rota de login está authenticated', async () => {

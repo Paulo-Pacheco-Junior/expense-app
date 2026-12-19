@@ -1,4 +1,4 @@
-import { Redirect, Slot } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '@/features/auth/AuthProvider';
 
 export default function AppLayout() {
@@ -8,5 +8,5 @@ export default function AppLayout() {
     return <Redirect href="/login" />;
   }
 
-  return <Slot />;
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

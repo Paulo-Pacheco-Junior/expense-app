@@ -1,1 +1,1 @@
-export { HomeScreen as default } from '@/features/home/views/HomeScreen';
+export { ExpensesListScreen as default } from '@/features/expenses/views/ExpensesListScreen';

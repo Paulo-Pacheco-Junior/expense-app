@@ -1,6 +1,13 @@
+import { notifyManager } from '@tanstack/react-query';
 import { resetHttpClientCallbacks } from '@/core/api/httpClient';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+// O QueryClient agenda rerenders via setTimeout; em testes isso dispara
+// avisos de act(...) se o scheduler não for síncrono.
+notifyManager.setScheduler((callback) => {
+  callback();
+});
 
 const mockSecureStore = new Map<string, string>();
 
