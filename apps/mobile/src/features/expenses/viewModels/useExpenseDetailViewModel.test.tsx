@@ -31,7 +31,7 @@ function mockAuthenticated(accessToken: string | null = 'token-123') {
 }
 
 function createDetailRepository(findById: jest.Mock): ExpenseRepository {
-  return { list: jest.fn(), findById };
+  return { list: jest.fn(), findById, create: jest.fn() };
 }
 
 function createWrapper() {

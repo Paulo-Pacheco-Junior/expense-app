@@ -1,5 +1,10 @@
 import { loginResponseSchema } from '@expenseapp/shared';
+import { z } from 'zod';
 import { apiRequest, registerHttpClientCallbacks } from './httpClient';
+
+const RECEIPT_URL = 'http://localhost:3333/uploads/receipts/comprovante.jpg';
+
+const uploadOkSchema = z.object({ receiptUrl: z.string() });
 
 function mockResponse(status: number, body: unknown): Response {
   return {
@@ -13,6 +18,16 @@ const errorEnvelope = {
   code: 'UNAUTHORIZED',
   message: 'Não autenticado',
 };
+
+type FetchCall = [
+  string,
+  { method?: string; headers: Record<string, string>; body?: unknown },
+];
+
+const callAt = (
+  fetchSpy: { mock: { calls: ReadonlyArray<readonly unknown[]> } },
+  index = 0,
+): FetchCall => fetchSpy.mock.calls[index] as unknown as FetchCall;
 
 describe('httpClient', () => {
   afterEach(() => {
@@ -160,5 +175,204 @@ describe('httpClient', () => {
         message: 'Falha de conexão. Verifique sua internet e tente novamente.',
       }),
     );
+  });
+
+  it('envia FormData como instância direta, sem Content-Type', async () => {
+    registerHttpClientCallbacks({
+      getAccessToken: () => 'token-multipart',
+      onUnauthorized: jest.fn(),
+    });
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse(200, { receiptUrl: RECEIPT_URL }));
+    const formData = new FormData();
+    formData.append('file', 'conteudo');
+
+    await apiRequest('/uploads/receipt', uploadOkSchema, {
+      method: 'POST',
+      body: formData,
+    });
+
+    const [url, init] = callAt(fetchSpy);
+    expect(url).toBe('http://localhost:3333/api/v1/uploads/receipt');
+    expect(init.body).toBe(formData);
+    expect(init.headers).toEqual({
+      Authorization: 'Bearer token-multipart',
+    });
+    expect(init.headers['Content-Type']).toBeUndefined();
+  });
+
+  it('descarta Content-Type customizado quando o corpo é FormData', async () => {
+    registerHttpClientCallbacks({
+      getAccessToken: () => 'token-multipart',
+      onUnauthorized: jest.fn(),
+    });
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse(200, { receiptUrl: RECEIPT_URL }));
+    const formData = new FormData();
+    formData.append('file', 'conteudo');
+
+    await apiRequest('/uploads/receipt', uploadOkSchema, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'Content-Type': 'multipart/form-data; boundary=x',
+        'Idempotency-Key': 'chave-1',
+      },
+    });
+
+    const [, init] = callAt(fetchSpy);
+    expect(init.headers).toEqual({
+      'Idempotency-Key': 'chave-1',
+      Authorization: 'Bearer token-multipart',
+    });
+    expect(init.headers['Content-Type']).toBeUndefined();
+  });
+
+  it('mescla headers customizados sem sobrescrever Authorization', async () => {
+    registerHttpClientCallbacks({
+      getAccessToken: () => 'token-sessao',
+      onUnauthorized: jest.fn(),
+    });
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse(200, { receiptUrl: RECEIPT_URL }));
+
+    await apiRequest('/expenses', uploadOkSchema, {
+      method: 'POST',
+      body: { title: 'x' },
+      headers: {
+        'Idempotency-Key': 'chave-1',
+        Authorization: 'Bearer invasor',
+      },
+    });
+
+    const [, init] = callAt(fetchSpy);
+    expect(init.headers).toEqual({
+      'Idempotency-Key': 'chave-1',
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer token-sessao',
+    });
+  });
+
+  it('mantém Content-Type JSON para corpos que não são FormData', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse(200, { receiptUrl: RECEIPT_URL }));
+
+    await apiRequest('/expenses', uploadOkSchema, {
+      method: 'POST',
+      body: { title: 'x' },
+    });
+
+    const [, init] = callAt(fetchSpy);
+    expect(init.body).toBe(JSON.stringify({ title: 'x' }));
+    expect(init.headers['Content-Type']).toBe('application/json');
+  });
+
+  it('chama onUnauthorized em 401 com corpo multipart', async () => {
+    const onUnauthorized = jest.fn<void, [string]>();
+    registerHttpClientCallbacks({
+      getAccessToken: () => 'token-expirado',
+      onUnauthorized,
+    });
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse(401, errorEnvelope));
+    const formData = new FormData();
+
+    await expect(
+      apiRequest('/uploads/receipt', uploadOkSchema, {
+        method: 'POST',
+        body: formData,
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledWith('token-expirado');
+  });
+
+  it('converte envelope 413 de upload em ApiError', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockResponse(413, {
+        code: 'FILE_TOO_LARGE',
+        message: 'O comprovante deve ter no máximo 5 MB',
+      }),
+    );
+
+    await expect(
+      apiRequest('/uploads/receipt', loginResponseSchema, {
+        method: 'POST',
+        body: new FormData(),
+      }),
+    ).rejects.toEqual(
+      expect.objectContaining({
+        status: 413,
+        code: 'FILE_TOO_LARGE',
+      }),
+    );
+  });
+
+  it('mantém o timeout cobrindo corpos multipart', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(globalThis, 'fetch').mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+
+    const request = apiRequest('/uploads/receipt', uploadOkSchema, {
+      method: 'POST',
+      body: new FormData(),
+    });
+    const rejection = expect(request).rejects.toMatchObject({
+      status: 0,
+      code: 'TIMEOUT',
+    });
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    await rejection;
+  });
+
+  it('respeita timeoutMs próprio no multipart: não aborta aos 10 s e aborta no timeout configurado', async () => {
+    jest.useFakeTimers();
+    let requestSignal: AbortSignal | null = null;
+    jest.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      requestSignal = init?.signal ?? null;
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      });
+    });
+    const settled = jest.fn();
+    const request = apiRequest('/uploads/receipt', uploadOkSchema, {
+      method: 'POST',
+      body: new FormData(),
+      timeoutMs: 60_000,
+    });
+    void request.then(
+      () => settled('resolved'),
+      () => settled('rejected'),
+    );
+
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(requestSignal).not.toBeNull();
+    expect(requestSignal!.aborted).toBe(false);
+    expect(settled).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(49_999);
+    expect(requestSignal!.aborted).toBe(false);
+    expect(settled).not.toHaveBeenCalled();
+
+    const rejection = expect(request).rejects.toMatchObject({
+      status: 0,
+      code: 'TIMEOUT',
+    });
+    await jest.advanceTimersByTimeAsync(1);
+    await rejection;
+    expect(requestSignal!.aborted).toBe(true);
   });
 });

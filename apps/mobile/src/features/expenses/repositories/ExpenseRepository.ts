@@ -1,10 +1,14 @@
 import {
+  createExpenseSchema,
   expenseDetailSchema,
+  expenseSchema,
   listExpensesQuerySchema,
   paginatedExpensesSchema,
 } from '@expenseapp/shared';
 import type {
+  CreateExpenseInput,
   ExpenseDetailDTO,
+  ExpenseDTO,
   ListExpensesQuery,
   PaginatedExpensesDTO,
 } from '@expenseapp/shared';
@@ -13,6 +17,15 @@ import { apiRequest } from '@/core/api/httpClient';
 export interface ExpenseRepository {
   list(query: ListExpensesQuery): Promise<PaginatedExpensesDTO>;
   findById(id: string): Promise<ExpenseDetailDTO>;
+  /**
+   * Cria uma despesa com suporte a idempotência: a chave vira o header
+   * `Idempotency-Key` e o corpo é validado por `createExpenseSchema`
+   * antes de sair do cliente.
+   */
+  create(
+    input: CreateExpenseInput,
+    idempotencyKey: string,
+  ): Promise<ExpenseDTO>;
 }
 
 type QueryPair = [key: string, value: string];
@@ -54,4 +67,10 @@ export const expenseRepository: ExpenseRepository = {
   },
   findById: (id) =>
     apiRequest(`/expenses/${encodeURIComponent(id)}`, expenseDetailSchema),
+  create: (input, idempotencyKey) =>
+    apiRequest('/expenses', expenseSchema, {
+      method: 'POST',
+      body: createExpenseSchema.parse(input),
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
 };

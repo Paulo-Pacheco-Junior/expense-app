@@ -26,6 +26,10 @@ export function ExpensesListScreen() {
     router.push({ pathname: '/expenses/[id]', params: { id } });
   };
 
+  const openNewExpense = () => {
+    router.push({ pathname: '/expenses/new' });
+  };
+
   const emptyMessage =
     viewModel.statusFilter === 'ALL'
       ? 'Você ainda não tem despesas registradas.'
@@ -76,6 +80,18 @@ export function ExpensesListScreen() {
           onSelect={viewModel.selectStatus}
           selected={viewModel.statusFilter}
         />
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={openNewExpense}
+          style={({ pressed }) => [
+            styles.newExpenseButton,
+            pressed && styles.newExpenseButtonPressed,
+          ]}
+          testID="new-expense-button"
+        >
+          <Text style={styles.newExpenseButtonText}>Nova despesa</Text>
+        </Pressable>
 
         {viewModel.isInitialLoading ? (
           <View style={styles.center}>
@@ -209,6 +225,18 @@ const styles = StyleSheet.create({
   },
   list: { flex: 1 },
   listContent: { paddingVertical: space.sm },
+  newExpenseButton: {
+    alignItems: 'center',
+    backgroundColor: colors.approval,
+    borderRadius: radius.control,
+    paddingVertical: space.md,
+  },
+  newExpenseButtonPressed: { backgroundColor: colors.approvalDark },
+  newExpenseButtonText: {
+    color: colors.paper,
+    fontSize: 15,
+    fontWeight: '700',
+  },
   footer: {
     alignItems: 'center',
     gap: space.sm,

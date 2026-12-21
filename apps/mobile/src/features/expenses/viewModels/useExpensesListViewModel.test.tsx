@@ -63,6 +63,7 @@ function createListRepository(
   return {
     list,
     findById: jest.fn(),
+    create: jest.fn(),
   };
 }
 

@@ -1,9 +1,12 @@
 import type {
   AuditLogDTO,
   AuthUser,
+  CostCenterDTO,
   ExpenseDetailDTO,
+  ExpenseDTO,
   ExpenseListItemDTO,
 } from '@expenseapp/shared';
+import type { ReceiptFile } from '../models/receipt-upload';
 
 /**
  * Fixtures válidas perante os schemas de `@expenseapp/shared`, usadas
@@ -94,6 +97,43 @@ export function buildExpenseDetail(
       createdAt: '2026-01-05T10:00:00.000Z',
     },
     auditLogs: [buildAuditLog()],
+    ...overrides,
+  };
+}
+
+export function buildCostCenter(
+  overrides: Partial<CostCenterDTO> = {},
+): CostCenterDTO {
+  return {
+    id: '66666666-6666-4666-8666-666666666666',
+    organizationId: '55555555-5555-4555-8555-555555555555',
+    name: 'Comercial',
+    code: 'COM',
+    monthlyBudgetCents: null,
+    active: true,
+    createdAt: '2026-01-05T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function buildExpenseDTO(
+  overrides: Partial<ExpenseDTO> = {},
+): ExpenseDTO {
+  const {
+    user: _user,
+    costCenter: _costCenter,
+    ...expense
+  } = buildExpenseListItem();
+  return { ...expense, ...overrides };
+}
+
+export function buildReceiptFile(
+  overrides: Partial<ReceiptFile> = {},
+): ReceiptFile {
+  return {
+    uri: 'file:///cache/comprovante.jpg',
+    name: 'comprovante.jpg',
+    type: 'image/jpeg',
     ...overrides,
   };
 }

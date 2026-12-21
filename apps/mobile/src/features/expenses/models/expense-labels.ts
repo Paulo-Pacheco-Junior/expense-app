@@ -3,6 +3,7 @@ import type {
   ExpenseCategory,
   ExpenseStatus,
 } from '@expenseapp/shared';
+import { EXPENSE_CATEGORIES } from '@expenseapp/shared';
 
 export const EXPENSE_STATUS_LABEL: Record<ExpenseStatus, string> = {
   PENDING: 'Pendente',
@@ -18,6 +19,17 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   SUPPLIES: 'Materiais',
   OTHER: 'Outros',
 };
+
+export type ExpenseCategoryOption = {
+  value: ExpenseCategory;
+  label: string;
+};
+
+export const EXPENSE_CATEGORY_OPTIONS: ReadonlyArray<ExpenseCategoryOption> =
+  EXPENSE_CATEGORIES.map((category) => ({
+    value: category,
+    label: EXPENSE_CATEGORY_LABEL[category],
+  }));
 
 export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   CREATED: 'Despesa criada',

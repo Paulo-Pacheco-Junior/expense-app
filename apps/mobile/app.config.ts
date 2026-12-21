@@ -28,6 +28,18 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-notifications',
+    '@react-native-community/datetimepicker',
+    [
+      'expo-image-picker',
+      {
+        photosPermission:
+          'Permita que o expenseapp acesse suas fotos para anexar o comprovante.',
+        cameraPermission:
+          'Permita que o expenseapp use a câmera para fotografar o comprovante.',
+        // Sem microfone: evita a permissão RECORD_AUDIO no Android.
+        microphonePermission: false,
+      },
+    ],
     [
       'expo-splash-screen',
       {

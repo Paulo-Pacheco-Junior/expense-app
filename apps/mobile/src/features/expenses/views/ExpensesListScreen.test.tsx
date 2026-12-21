@@ -124,6 +124,16 @@ describe('ExpensesListScreen', () => {
     });
   });
 
+  it('navega para o formulário ao pressionar Nova despesa', async () => {
+    mockViewModel();
+
+    const { getByRole } = await render(<ExpensesListScreen />);
+
+    await fireEvent.press(getByRole('button', { name: 'Nova despesa' }));
+
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/expenses/new' });
+  });
+
   it('dispara o pull-to-refresh pela FlatList', async () => {
     const viewModel = mockViewModel();
 

@@ -56,7 +56,17 @@ export function resetHttpClientCallbacks(): void {
 
 type ApiRequestInit = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  /**
+   * Corpo da requisição. Objetos comuns são serializados como JSON;
+   * instâncias de `FormData` (ex.: upload multipart) são passadas
+   * diretamente ao `fetch`, sem `Content-Type` — o runtime nativo
+   * define o boundary.
+   */
   body?: unknown;
+  /** Headers extras (ex.: `Idempotency-Key`); nunca sobrescrevem `Authorization`. */
+  headers?: Record<string, string>;
+  /** Timeout da requisição em ms; default `env.requestTimeoutMs`. */
+  timeoutMs?: number;
 };
 
 export async function apiRequest<Schema extends z.ZodType>(
@@ -70,10 +80,24 @@ export async function apiRequest<Schema extends z.ZodType>(
   const timeout = setTimeout(() => {
     didTimeout = true;
     controller.abort();
-  }, env.requestTimeoutMs);
-  const headers: Record<string, string> = {};
+  }, init.timeoutMs ?? env.requestTimeoutMs);
+  // `body` vira const local para o narrowing do instanceof valer no
+  // ternário do fetch (narrowing por alias não se aplica a propriedade).
+  const body = init.body;
+  const isFormDataBody = body instanceof FormData;
+  // Headers customizados entram primeiro para nunca sobrescrever
+  // `Authorization`, que é sempre derivado da sessão.
+  const headers: Record<string, string> = { ...init.headers };
 
-  if (init.body !== undefined) {
+  if (isFormDataBody) {
+    // Multipart: o boundary é definido pelo runtime; qualquer
+    // `Content-Type` vindo do chamador quebraria o upload.
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'content-type') {
+        delete headers[key];
+      }
+    }
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
   if (accessToken) {
@@ -81,15 +105,20 @@ export async function apiRequest<Schema extends z.ZodType>(
   }
 
   let response: Response;
-  let body: unknown;
+  let parsedBody: unknown;
   try {
     response = await fetch(`${env.apiUrl}${path}`, {
       method: init.method ?? 'GET',
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body:
+        body === undefined
+          ? undefined
+          : isFormDataBody
+            ? body
+            : JSON.stringify(body),
       signal: controller.signal,
     });
-    body = await response.json().catch((error: unknown) => {
+    parsedBody = await response.json().catch((error: unknown) => {
       if (didTimeout) {
         throw error;
       }
@@ -118,7 +147,7 @@ export async function apiRequest<Schema extends z.ZodType>(
   }
 
   if (!response.ok) {
-    const errorBody = errorBodySchema.safeParse(body);
+    const errorBody = errorBodySchema.safeParse(parsedBody);
     if (errorBody.success) {
       throw new ApiError(
         response.status,
@@ -135,7 +164,7 @@ export async function apiRequest<Schema extends z.ZodType>(
     );
   }
 
-  const parsed = schema.safeParse(body);
+  const parsed = schema.safeParse(parsedBody);
   if (!parsed.success) {
     throw new ApiError(
       response.status,
