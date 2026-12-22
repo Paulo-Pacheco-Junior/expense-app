@@ -29,9 +29,10 @@ const EXPENSE_ID = '11111111-1111-4111-8111-111111111111';
 
 type FakeState = {
   isSubmitting: boolean;
-  submitStage: 'idle' | 'uploading' | 'saving';
+  submitStage: 'idle' | 'uploading' | 'saving' | 'queueing';
   submitError: string | null;
   createdExpenseId: string | null;
+  queuedOffline: boolean;
 };
 
 const INITIAL_STATE: FakeState = {
@@ -39,6 +40,7 @@ const INITIAL_STATE: FakeState = {
   submitStage: 'idle',
   submitError: null,
   createdExpenseId: null,
+  queuedOffline: false,
 };
 
 let mockState: FakeState = { ...INITIAL_STATE };

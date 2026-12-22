@@ -1,6 +1,7 @@
 import type { CreateExpenseInput } from '@expenseapp/shared';
 import {
   buildCreateExpenseInput,
+  buildOfflineExpenseDraft,
   createExpenseFormDefaults,
   createExpenseFormSchema,
   createPayloadFingerprint,
@@ -151,6 +152,45 @@ describe('buildCreateExpenseInput', () => {
     ).toThrow();
     expect(() =>
       buildCreateExpenseInput({ ...VALID_VALUES, amountText: '' }, 'url'),
+    ).toThrow();
+  });
+});
+
+describe('buildOfflineExpenseDraft', () => {
+  it('monta o mesmo payload de buildCreateExpenseInput, sem receiptUrl', () => {
+    const draft = buildOfflineExpenseDraft(VALID_VALUES);
+    const input = buildCreateExpenseInput(
+      VALID_VALUES,
+      'http://localhost:3333/uploads/receipts/a.jpg',
+    );
+
+    expect(draft).toEqual({
+      costCenterId: input.costCenterId,
+      title: input.title,
+      description: input.description,
+      amountCents: input.amountCents,
+      category: input.category,
+      expenseDate: input.expenseDate.toISOString(),
+    });
+    expect(draft.expenseDate).toBe('2026-12-10T12:00:00.000Z');
+    expect(draft).not.toHaveProperty('receiptUrl');
+    expect(draft).not.toHaveProperty('organizationId');
+    expect(draft).not.toHaveProperty('userId');
+  });
+
+  it('converte descrição vazia em null', () => {
+    expect(
+      buildOfflineExpenseDraft({ ...VALID_VALUES, description: '   ' })
+        .description,
+    ).toBeNull();
+  });
+
+  it('lança para valores não validados', () => {
+    expect(() =>
+      buildOfflineExpenseDraft({ ...VALID_VALUES, amountText: 'abc' }),
+    ).toThrow();
+    expect(() =>
+      buildOfflineExpenseDraft({ ...VALID_VALUES, amountText: '0' }),
     ).toThrow();
   });
 });

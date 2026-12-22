@@ -1,20 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CostCenterDTO } from '@expenseapp/shared';
 import { uuid } from 'expo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type UseFormSetValue } from 'react-hook-form';
 import { ApiError } from '@/core/api/httpClient';
 import { shouldRetryApiQuery } from '@/core/api/queryRetry';
+import { fetchIsOffline } from '@/core/offline/connectivity';
+import type { NewOfflineQueueItem } from '@/core/offline/offlineQueue';
+import { enqueueCreateExpense } from '@/core/offline/offlineQueue';
+import {
+  copyReceiptForQueue,
+  deleteQueuedReceipt,
+} from '@/core/offline/offlineReceiptFile';
 import { getTodayCivilDate } from '@/core/format/date';
+import { useAuth } from '@/features/auth/AuthProvider';
 import {
   COST_CENTER_NOT_FOUND_MESSAGE,
   createExpenseErrorMessage,
   isIdempotencyConflictError,
+  isQueueableNetworkError,
   receiptUploadErrorMessage,
 } from '../models/create-expense-errors';
 import {
   buildCreateExpenseInput,
+  buildOfflineExpenseDraft,
   createExpenseFormDefaults,
   createExpenseFormSchema,
   createPayloadFingerprint,
@@ -29,6 +38,11 @@ import type { CostCenterRepository } from '../repositories/CostCenterRepository'
 import { costCenterRepository } from '../repositories/CostCenterRepository';
 import type { ReceiptUploadRepository } from '../repositories/ReceiptUploadRepository';
 import { receiptUploadRepository } from '../repositories/ReceiptUploadRepository';
+import {
+  loadCostCenterCache,
+  saveCostCenterCache,
+  type CachedCostCenter,
+} from '../storage/costCenterCache';
 import type {
   ReceiptPickerOutcome,
   ReceiptPickerService,
@@ -39,10 +53,18 @@ import {
   receiptPickerService,
 } from '../services/receiptPicker';
 
-export type CreateExpenseSubmitStage = 'idle' | 'uploading' | 'saving';
+export type CreateExpenseSubmitStage =
+  'idle' | 'uploading' | 'saving' | 'queueing';
+
+const OFFLINE_SAVE_ERROR =
+  'Não foi possível salvar a despesa offline. Tente novamente.';
+const OFFLINE_SESSION_ERROR =
+  'Não foi possível salvar offline. Entre novamente.';
 
 const COST_CENTER_ERROR_FALLBACK =
   'Não foi possível carregar os centros de custo. Tente novamente.';
+const COST_CENTER_OFFLINE_WITHOUT_CACHE_MESSAGE =
+  'Sem conexão e sem centros de custo carregados neste aparelho. Conecte-se à internet uma vez para carregar a lista.';
 const COST_CENTER_EMPTY_MESSAGE =
   'Nenhum centro de custo ativo disponível. Fale com o gestor.';
 const COST_CENTER_REQUIRED_MESSAGE = 'Selecione um centro de custo.';
@@ -56,8 +78,28 @@ export type UseCreateExpenseViewModelDeps = {
   uploadRepository?: Pick<ReceiptUploadRepository, 'uploadReceipt'>;
   picker?: ReceiptPickerService;
   generateIdempotencyKey?: () => string;
+  generateLocalId?: () => string;
   now?: () => Date;
+  /** `undefined` usa o usuário da sessão; `null` simula sessão sem id. */
+  userId?: string | null;
+  isOffline?: () => Promise<boolean>;
+  persistReceipt?: (
+    file: ReceiptFile,
+    itemId: string,
+  ) => Promise<NewOfflineQueueItem['receipt']>;
+  enqueueExpense?: (item: NewOfflineQueueItem) => Promise<unknown>;
+  /** Apaga a cópia do comprovante quando o enqueue falha. */
+  deleteReceipt?: (uri: string) => void;
+  saveCostCenters?: (
+    userId: string,
+    costCenters: Array<{ id: string; name: string; code: string }>,
+  ) => Promise<void>;
+  loadCostCenters?: (userId: string) => Promise<CachedCostCenter[] | null>;
 };
+
+function isCostCenterNetworkFailure(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 0;
+}
 
 function permissionDeniedMessage(
   source: 'camera' | 'library',
@@ -74,27 +116,49 @@ function permissionDeniedMessage(
 
 /**
  * ViewModel da criação de despesa: RHF + Zod, centros de custo ativos,
- * captura do comprovante e o fluxo upload → create com idempotência.
+ * captura do comprovante, fila offline e o fluxo upload → create.
  *
  * Invariantes:
- * - a `Idempotency-Key` só nasce depois de um upload bem-sucedido e é
- *   reutilizada enquanto o fingerprint do payload final (incluindo o
+ * - online, a `Idempotency-Key` só nasce depois de um upload bem-sucedido
+ *   e é reutilizada enquanto o fingerprint do payload final (incluindo o
  *   `receiptUrl`) não mudar;
- * - falha de create preserva foto, formulário e `receiptUrl` — o retry
- *   manual pula o upload e repete a mesma chave;
+ * - offline sem upload prévio entra na fila com chave nova e sem
+ *   `receiptUrl`. Se a foto atual já tem `receiptUrl`, a fila leva essa
+ *   URL e, com o mesmo fingerprint, a chave pendente;
+ * - `NETWORK_ERROR` no create enfileira a chave e o `receiptUrl` já
+ *   usados nessa tentativa. Timeout, 4xx e 5xx ficam no formulário;
+ * - falha de create que não é de rede preserva foto, formulário e
+ *   `receiptUrl` — o retry manual pula o upload e repete a mesma chave;
+ * - falha no enqueue apaga a cópia do comprovante persistida e mantém o
+ *   erro amigável no formulário (nada fica órfão em offline-receipts);
  * - `isSubmittingRef` impede duplo toque no mesmo tick e durante o envio.
  */
 export function useCreateExpenseViewModel(
   deps: UseCreateExpenseViewModelDeps = {},
 ) {
+  const auth = useAuth();
   const {
     repository = expenseRepository,
     costCenterRepository: costCentersSource = costCenterRepository,
     uploadRepository = receiptUploadRepository,
     picker = receiptPickerService,
     generateIdempotencyKey = defaultGenerateIdempotencyKey,
+    generateLocalId = defaultGenerateIdempotencyKey,
     now = defaultNow,
+    userId: userIdOverride,
+    isOffline = fetchIsOffline,
+    persistReceipt = (file, itemId) =>
+      copyReceiptForQueue(
+        { uri: file.uri, name: file.name, mimeType: file.type },
+        itemId,
+      ),
+    enqueueExpense = enqueueCreateExpense,
+    deleteReceipt = deleteQueuedReceipt,
+    saveCostCenters = saveCostCenterCache,
+    loadCostCenters = loadCostCenterCache,
   } = deps;
+  const userId =
+    userIdOverride !== undefined ? userIdOverride : (auth.user?.id ?? null);
 
   const queryClient = useQueryClient();
 
@@ -114,10 +178,42 @@ export function useCreateExpenseViewModel(
 
   const costCenterQuery = useQuery({
     queryKey: costCenterQueryKeys.all,
-    queryFn: () => costCentersSource.list(),
+    queryFn: async () => {
+      try {
+        const list = await costCentersSource.list();
+        if (userId) {
+          try {
+            await saveCostCenters(userId, list);
+          } catch (persistError) {
+            console.warn(
+              'Não foi possível persistir os centros de custo.',
+              persistError,
+            );
+          }
+        }
+        return list;
+      } catch (error) {
+        // Sem rede, o cache persistido da sessão anterior libera os
+        // chips e o enqueue. 4xx/5xx e ausência de cache seguem o erro.
+        if (isCostCenterNetworkFailure(error) && userId) {
+          try {
+            const cached = await loadCostCenters(userId);
+            if (cached !== null) {
+              return cached;
+            }
+          } catch (cacheError) {
+            console.warn(
+              'Não foi possível ler o cache de centros de custo.',
+              cacheError,
+            );
+          }
+        }
+        throw error;
+      }
+    },
     retry: shouldRetryApiQuery,
   });
-  const costCenters: CostCenterDTO[] = costCenterQuery.data ?? [];
+  const costCenters = costCenterQuery.data ?? [];
 
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptFile | null>(
     null,
@@ -131,6 +227,7 @@ export function useCreateExpenseViewModel(
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdExpenseId, setCreatedExpenseId] = useState<string | null>(null);
+  const [queuedOffline, setQueuedOffline] = useState(false);
 
   // `receiptUrl` já gravado no servidor para a foto atual; a chave de
   // idempotência pendente com o fingerprint que a gerou.
@@ -290,6 +387,77 @@ export function useCreateExpenseViewModel(
     [costCenterQuery],
   );
 
+  const queueSubmission = useCallback(
+    async (params: {
+      values: CreateExpenseFormValues;
+      receipt: ReceiptFile;
+      idempotencyKey: string;
+      receiptUrl?: string;
+    }) => {
+      if (!userId) {
+        if (mountedRef.current) {
+          setSubmitError(OFFLINE_SESSION_ERROR);
+        }
+        return;
+      }
+      if (mountedRef.current) {
+        setSubmitStage('queueing');
+      }
+      let persisted: NewOfflineQueueItem['receipt'] | undefined;
+      try {
+        const localId = generateLocalId();
+        persisted = await persistReceipt(params.receipt, localId);
+        const draft = buildOfflineExpenseDraft(params.values);
+        await enqueueExpense({
+          id: localId,
+          userId,
+          idempotencyKey: params.idempotencyKey,
+          receipt: persisted,
+          draft,
+          ...(params.receiptUrl ? { receiptUrl: params.receiptUrl } : {}),
+        });
+      } catch (error) {
+        console.warn('Falha ao enfileirar despesa offline.', error);
+        // Sem enqueue não há drain: a cópia do comprovante em
+        // offline-receipts ficaria órfã. O erro amigável permanece no
+        // formulário para retry manual.
+        if (persisted) {
+          try {
+            deleteReceipt(persisted.uri);
+          } catch (cleanupError) {
+            console.warn(
+              'Não foi possível apagar o comprovante após a falha no enqueue.',
+              cleanupError,
+            );
+          }
+        }
+        if (mountedRef.current) {
+          setSubmitError(OFFLINE_SAVE_ERROR);
+        }
+        return;
+      }
+      if (!mountedRef.current) {
+        return;
+      }
+      setSelectedReceipt(null);
+      setCanOpenReceiptSettings(false);
+      uploadedReceiptRef.current = null;
+      pendingIdempotencyRef.current = null;
+      setSubmitError(null);
+      form.reset(createExpenseFormDefaults(todayCivilDate));
+      setQueuedOffline(true);
+    },
+    [
+      deleteReceipt,
+      enqueueExpense,
+      form,
+      generateLocalId,
+      persistReceipt,
+      todayCivilDate,
+      userId,
+    ],
+  );
+
   const submitValidForm = useCallback(
     async (values: CreateExpenseFormValues) => {
       setSubmitError(null);
@@ -310,10 +478,55 @@ export function useCreateExpenseViewModel(
         return;
       }
 
+      let offline: boolean;
+      try {
+        offline = await isOffline();
+      } catch {
+        // NetInfo indisponível: tenta a rede e, se cair, enfileira no erro.
+        offline = false;
+      }
+      if (!mountedRef.current) {
+        return;
+      }
+
+      const idempotencyKeyFor = (fingerprint: string): string => {
+        const pending = pendingIdempotencyRef.current;
+        if (pending?.fingerprint === fingerprint) {
+          return pending.key;
+        }
+        const key = generateIdempotencyKey();
+        pendingIdempotencyRef.current = { fingerprint, key };
+        return key;
+      };
+
+      if (offline) {
+        const uploadedReceiptUrl =
+          uploadedReceiptRef.current?.assetUri === receipt.uri
+            ? uploadedReceiptRef.current.receiptUrl
+            : null;
+        if (uploadedReceiptUrl) {
+          const input = buildCreateExpenseInput(values, uploadedReceiptUrl);
+          await queueSubmission({
+            values,
+            receipt,
+            idempotencyKey: idempotencyKeyFor(createPayloadFingerprint(input)),
+            receiptUrl: uploadedReceiptUrl,
+          });
+          return;
+        }
+        await queueSubmission({
+          values,
+          receipt,
+          idempotencyKey: generateIdempotencyKey(),
+        });
+        return;
+      }
+
       let receiptUrl =
         uploadedReceiptRef.current?.assetUri === receipt.uri
           ? uploadedReceiptRef.current.receiptUrl
           : null;
+      let idempotencyKey = '';
 
       try {
         if (!receiptUrl) {
@@ -326,6 +539,14 @@ export function useCreateExpenseViewModel(
               receiptUrl: upload.receiptUrl,
             };
           } catch (uploadError) {
+            if (isQueueableNetworkError(uploadError)) {
+              await queueSubmission({
+                values,
+                receipt,
+                idempotencyKey: generateIdempotencyKey(),
+              });
+              return;
+            }
             // A chave de idempotência não é consumida: form, foto e
             // mensagens permanecem para um novo submit manual.
             if (mountedRef.current) {
@@ -341,13 +562,7 @@ export function useCreateExpenseViewModel(
 
         const input = buildCreateExpenseInput(values, receiptUrl);
         const fingerprint = createPayloadFingerprint(input);
-        let idempotencyKey: string;
-        if (pendingIdempotencyRef.current?.fingerprint === fingerprint) {
-          idempotencyKey = pendingIdempotencyRef.current.key;
-        } else {
-          idempotencyKey = generateIdempotencyKey();
-          pendingIdempotencyRef.current = { fingerprint, key: idempotencyKey };
-        }
+        idempotencyKey = idempotencyKeyFor(fingerprint);
 
         setSubmitStage('saving');
         const expense = await repository.create(input, idempotencyKey);
@@ -371,6 +586,19 @@ export function useCreateExpenseViewModel(
         });
         setCreatedExpenseId(expense.id);
       } catch (createError) {
+        if (
+          isQueueableNetworkError(createError) &&
+          receiptUrl &&
+          idempotencyKey
+        ) {
+          await queueSubmission({
+            values,
+            receipt,
+            idempotencyKey,
+            receiptUrl,
+          });
+          return;
+        }
         if (!mountedRef.current) {
           return;
         }
@@ -408,7 +636,9 @@ export function useCreateExpenseViewModel(
       costCenters,
       form,
       generateIdempotencyKey,
+      isOffline,
       queryClient,
+      queueSubmission,
       repository,
       selectedReceipt,
       todayCivilDate,
@@ -433,16 +663,29 @@ export function useCreateExpenseViewModel(
     });
   }, [form, submitValidForm]);
 
-  // Erro inicial (sem cache): o picker mostra o estado de erro/retry no
-  // lugar dos chips. Erro de revalidação (com cache): os chips antigos
-  // continuam visíveis e o picker ganha um aviso com retry.
+  // Erro inicial (sem cache em memória nem persistido): o picker mostra
+  // o estado de erro/retry no lugar dos chips. Falha de rede sem cache
+  // explica o pré-requisito real do fluxo offline — conectar uma vez
+  // (login online ou Nova despesa com rede) para carregar os centros.
+  // Erro de revalidação (com cache): os chips antigos continuam visíveis
+  // e o picker ganha um aviso com retry. Falha de rede com cache
+  // persistido devolve a lista gravada, então os chips aparecem mesmo
+  // após `queryClient.clear()`.
   const isCostCenterError =
     costCenterQuery.isError && costCenterQuery.data === undefined;
   const isCostCenterRefreshError = costCenterQuery.isRefetchError;
-  const costCenterErrorMessage =
+  const costCenterApiErrorMessage =
     costCenterQuery.error instanceof ApiError && costCenterQuery.error.message
       ? costCenterQuery.error.message
       : COST_CENTER_ERROR_FALLBACK;
+  const costCenterError = isCostCenterError
+    ? isCostCenterNetworkFailure(costCenterQuery.error)
+      ? COST_CENTER_OFFLINE_WITHOUT_CACHE_MESSAGE
+      : costCenterApiErrorMessage
+    : null;
+  const costCenterRefreshError = isCostCenterRefreshError
+    ? costCenterApiErrorMessage
+    : null;
 
   return {
     // Formulário (react-hook-form).
@@ -453,11 +696,9 @@ export function useCreateExpenseViewModel(
     costCenters,
     isCostCenterLoading: costCenterQuery.isPending,
     isCostCenterError,
-    costCenterError: isCostCenterError ? costCenterErrorMessage : null,
+    costCenterError,
     isCostCenterRefreshError,
-    costCenterRefreshError: isCostCenterRefreshError
-      ? costCenterErrorMessage
-      : null,
+    costCenterRefreshError,
     costCenterEmptyMessage: COST_CENTER_EMPTY_MESSAGE,
     retryCostCenters,
     // Comprovante.
@@ -479,5 +720,6 @@ export function useCreateExpenseViewModel(
     submitStage,
     submitError,
     createdExpenseId,
+    queuedOffline,
   };
 }

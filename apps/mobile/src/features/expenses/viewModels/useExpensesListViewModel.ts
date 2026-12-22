@@ -7,6 +7,15 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/core/api/httpClient';
 import { shouldRetryApiQuery } from '@/core/api/queryRetry';
 import { useAuth } from '@/features/auth/AuthProvider';
+import {
+  useOfflineBannerMessages,
+  useOfflineSync,
+} from '@/core/offline/OfflineSyncProvider';
+import { deleteQueuedReceipt } from '@/core/offline/offlineReceiptFile';
+import {
+  discardOfflineQueueItem,
+  retryFailedOfflineItem,
+} from '@/core/offline/offlineQueue';
 import type { ExpenseStatusFilter } from '../models/expense-labels';
 import { expenseQueryKeys } from '../models/expense-query-keys';
 import { expenseRepository } from '../repositories/ExpenseRepository';
@@ -55,6 +64,8 @@ export function useExpensesListViewModel(
   repository: ExpenseRepository = expenseRepository,
 ) {
   const { user, signOut } = useAuth();
+  const offlineSync = useOfflineSync();
+  const offlineBanner = useOfflineBannerMessages();
   const [statusFilter, setStatusFilter] = useState<ExpenseStatusFilter>('ALL');
   const isLoadingMoreRef = useRef(false);
 
@@ -86,6 +97,25 @@ export function useExpensesListViewModel(
   const refresh = useCallback(() => query.refetch(), [query]);
 
   const retry = useCallback(() => query.refetch(), [query]);
+
+  const retryOfflineItem = useCallback((id: string) => {
+    void retryFailedOfflineItem(id);
+  }, []);
+
+  const discardOfflineItem = useCallback((id: string) => {
+    void discardOfflineQueueItem(id, deleteQueuedReceipt);
+  }, []);
+
+  // Ação manual do banner: tenta drenar as pendências (item pausado
+  // por 5xx/timeout volta a `pending` sem retry automático in-app).
+  const syncOfflinePending = useCallback(() => {
+    offlineSync.syncPending?.();
+  }, [offlineSync.syncPending]);
+
+  const canSyncOfflinePending =
+    !offlineSync.isOffline &&
+    offlineSync.pendingCount > 0 &&
+    !offlineSync.isSyncing;
 
   const loadMore = useCallback(() => {
     // O ref protege contra chamadas concorrentes no mesmo tick
@@ -142,5 +172,12 @@ export function useExpensesListViewModel(
     loadMore,
     nextPageError,
     refreshError,
+    offlineInfoMessage: offlineBanner.infoMessage,
+    offlineErrorMessage: offlineBanner.errorMessage,
+    offlineFailures: offlineSync.failedItems,
+    canSyncOfflinePending,
+    syncOfflinePending,
+    retryOfflineItem,
+    discardOfflineItem,
   };
 }

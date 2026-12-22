@@ -26,6 +26,14 @@ export const INVALID_RECEIPT_URL_MESSAGE =
   'Não foi possível anexar o comprovante. Tente novamente.';
 export const IDEMPOTENCY_CONFLICT_MESSAGE =
   'Não foi possível concluir o envio. Tente novamente.';
+/**
+ * Variante da fila offline: a `Idempotency-Key` nasce no enqueue, então
+ * um 409 significa que a chave não é mais confiável e retentá-la só
+ * repete o conflito. O item vira `failed` definitivo — a orientação é
+ * descartar e criar a despesa de novo.
+ */
+export const OFFLINE_IDEMPOTENCY_CONFLICT_MESSAGE =
+  'Não foi possível sincronizar esta despesa (conflito de envio). Descarte e crie a despesa novamente.';
 
 /**
  * Códigos de 409 em que a chave de idempotência pendente não é mais
@@ -33,6 +41,18 @@ export const IDEMPOTENCY_CONFLICT_MESSAGE =
  * inválido — todos instruem usar uma chave nova). Único predicado do app:
  * a ViewModel o reutiliza para limpar a chave pendente.
  */
+/**
+ * Só falha de rede entra na fila. Timeout, 4xx e 5xx ficam no formulário
+ * para o usuário decidir — timeout pode ser lentidão, não ausência de rede.
+ */
+export function isQueueableNetworkError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 0 &&
+    error.code === 'NETWORK_ERROR'
+  );
+}
+
 export function isIdempotencyConflictError(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status !== 409) {
     return false;

@@ -18,6 +18,10 @@ jest.mock('@/features/auth/views/LoginScreen', () => ({
   LoginScreen: jest.fn(() => null),
 }));
 
+jest.mock('@/core/offline/OfflineSyncProvider', () => ({
+  OfflineSyncProvider: ({ children }: { children: unknown }) => children,
+}));
+
 const mockUseAuth = jest.mocked(useAuth);
 const mockRedirect = jest.mocked(Redirect);
 const mockStack = jest.mocked(Stack);

@@ -84,6 +84,7 @@ mockUseViewModel.mockImplementation(() => {
     submitStage: 'idle',
     submitError: null,
     createdExpenseId: null,
+    queuedOffline: false,
     ...viewModelOverrides,
   };
   return viewModel;
@@ -344,6 +345,10 @@ describe('CreateExpenseScreen', () => {
     const saving = await render(<CreateExpenseScreen />);
     expect(saving.getByText('Salvando despesa...')).toBeOnTheScreen();
 
+    overrideViewModel({ submitStage: 'queueing', isSubmitting: true });
+    const queueing = await render(<CreateExpenseScreen />);
+    expect(queueing.getByText('Salvando offline...')).toBeOnTheScreen();
+
     const idleViewModel = mockUseViewModel.mock.results.at(-1)!.value;
     overrideViewModel({});
     const idle = await render(<CreateExpenseScreen />);
@@ -379,6 +384,14 @@ describe('CreateExpenseScreen', () => {
     });
   });
 
+  it('volta para a lista quando a despesa entra na fila offline', async () => {
+    overrideViewModel({ queuedOffline: true });
+
+    await render(<CreateExpenseScreen />);
+
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
   it('bloqueia a remoção da rota durante o envio e libera ao finalizar', async () => {
     overrideViewModel({ isSubmitting: true, submitStage: 'saving' });
     const { rerender } = await render(<CreateExpenseScreen />);
@@ -410,5 +423,18 @@ describe('CreateExpenseScreen', () => {
       pathname: '/expenses/[id]',
       params: { id: '11111111-1111-4111-8111-111111111111' },
     });
+  });
+
+  it('libera a navegação quando a fila offline conclui com isSubmitting true', async () => {
+    overrideViewModel({
+      isSubmitting: true,
+      submitStage: 'queueing',
+      queuedOffline: true,
+    });
+
+    await render(<CreateExpenseScreen />);
+
+    expect(mockUsePreventRemove).toHaveBeenLastCalledWith(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
   });
 });

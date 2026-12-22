@@ -3,6 +3,7 @@ import {
   type CreateExpenseInput,
   type ExpenseCategory,
 } from '@expenseapp/shared';
+import type { OfflineExpenseDraft } from '@/core/offline/offlineQueue';
 import { z } from 'zod';
 import { isValidCivilDate, toExpenseDateUtcNoon } from '@/core/format/date';
 import { parseBrlToCents } from '@/core/format/money';
@@ -137,9 +138,25 @@ export function buildCreateExpenseInput(
   values: CreateExpenseFormValues,
   receiptUrl: string,
 ): CreateExpenseInput {
+  return {
+    ...buildOfflineExpenseDraft(values),
+    expenseDate: toExpenseDateUtcNoon(values.expenseDate),
+    receiptUrl,
+  };
+}
+
+/**
+ * Rascunho offline da despesa: mesmo payload de
+ * `buildCreateExpenseInput`, sem `receiptUrl` (o drain só anexa a URL
+ * depois de um upload bem-sucedido) e com `expenseDate` em ISO string
+ * persistável.
+ */
+export function buildOfflineExpenseDraft(
+  values: CreateExpenseFormValues,
+): OfflineExpenseDraft {
   const amount = parseBrlToCents(values.amountText);
   if (!amount.ok || amount.cents === null || amount.cents <= 0) {
-    throw new Error('buildCreateExpenseInput exige valores já validados.');
+    throw new Error('buildOfflineExpenseDraft exige valores já validados.');
   }
 
   const description = values.description.trim();
@@ -150,8 +167,7 @@ export function buildCreateExpenseInput(
     description: description ? description : null,
     amountCents: amount.cents,
     category: values.category as ExpenseCategory,
-    expenseDate: toExpenseDateUtcNoon(values.expenseDate),
-    receiptUrl,
+    expenseDate: toExpenseDateUtcNoon(values.expenseDate).toISOString(),
   };
 }
 

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
@@ -8,9 +9,33 @@ import { COST_CENTER_NOT_FOUND_MESSAGE } from '../models/create-expense-errors';
 import { expenseQueryKeys } from '../models/expense-query-keys';
 import { costCenterQueryKeys } from '../models/cost-center-query-keys';
 import type { ReceiptPickerService } from '../services/receiptPicker';
+import {
+  costCenterCacheStorageKey,
+  saveCostCenterCache,
+} from '../storage/costCenterCache';
 import { buildCostCenter, buildExpenseDTO } from '../testing/fixtures';
 import type { UseCreateExpenseViewModelDeps } from './useCreateExpenseViewModel';
 import { useCreateExpenseViewModel } from './useCreateExpenseViewModel';
+
+jest.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    status: 'authenticated',
+    accessToken: 'token',
+    user: {
+      id: '44444444-4444-4444-8444-444444444444',
+      name: 'Ana Silva',
+      email: 'ana@jrsistemas.com.br',
+      role: 'EMPLOYEE',
+      organization: {
+        id: '55555555-5555-4555-8555-555555555555',
+        name: 'JrSistemas',
+        slug: 'jrsistemas',
+      },
+    },
+    signIn: jest.fn(async () => undefined),
+    signOut: jest.fn(async () => undefined),
+  }),
+}));
 
 // O gerador default usa `uuid.v4()` do pacote expo; nos testes a chave é
 // sempre injetada — o mock evita depender do runtime nativo do expo.
@@ -37,6 +62,7 @@ jest.mock('../services/receiptPicker', () => ({
 const NOW = () => new Date('2026-12-17T14:00:00.000Z');
 const TODAY = '2026-12-17';
 
+const USER_ID = '44444444-4444-4444-8444-444444444444';
 const COST_CENTER_A = buildCostCenter();
 const COST_CENTER_B = buildCostCenter({
   id: '88888888-8888-4888-8888-888888888888',
@@ -70,6 +96,11 @@ type Harness = {
   listCostCenters: jest.Mock;
   uploadReceipt: jest.Mock;
   generateIdempotencyKey: jest.Mock;
+  generateLocalId: jest.Mock;
+  isOffline: jest.Mock;
+  persistReceipt: jest.Mock;
+  enqueueExpense: jest.Mock;
+  deleteReceipt: jest.Mock;
   picker: {
     takePhoto: jest.Mock;
     pickFromLibrary: jest.Mock;
@@ -84,6 +115,21 @@ function createHarness(overrides: Partial<Harness> = {}): Harness {
   const uploadReceipt = jest.fn(async () => ({ receiptUrl: RECEIPT_URL_A }));
   let keyCount = 0;
   const generateIdempotencyKey = jest.fn(() => `key-${++keyCount}`);
+  let localCount = 0;
+  const generateLocalId = jest.fn(() => `local-${++localCount}`);
+  const isOffline = jest.fn(async () => false);
+  const persistReceipt = jest.fn(
+    async (
+      file: { uri: string; name: string; type: string },
+      itemId: string,
+    ) => ({
+      uri: `file:///documents/offline-receipts/${itemId}.jpg`,
+      name: file.name,
+      mimeType: file.type,
+    }),
+  );
+  const enqueueExpense = jest.fn(async (item: unknown) => item);
+  const deleteReceipt = jest.fn();
   const picker = {
     takePhoto: jest.fn(async () => ({ status: 'canceled' as const })),
     pickFromLibrary: jest.fn(async () => ({ status: 'canceled' as const })),
@@ -95,6 +141,11 @@ function createHarness(overrides: Partial<Harness> = {}): Harness {
     listCostCenters,
     uploadReceipt,
     generateIdempotencyKey,
+    generateLocalId,
+    isOffline,
+    persistReceipt,
+    enqueueExpense,
+    deleteReceipt,
     picker,
     queryClient: new QueryClient({
       defaultOptions: {
@@ -124,6 +175,11 @@ async function renderCreateViewModel(harness: Harness) {
     uploadRepository: { uploadReceipt: harness.uploadReceipt as never },
     picker,
     generateIdempotencyKey: harness.generateIdempotencyKey,
+    generateLocalId: harness.generateLocalId,
+    isOffline: harness.isOffline,
+    persistReceipt: harness.persistReceipt,
+    enqueueExpense: harness.enqueueExpense,
+    deleteReceipt: harness.deleteReceipt,
     now: NOW,
   };
   const utils = await renderHook(() => useCreateExpenseViewModel(deps), {
@@ -218,6 +274,108 @@ describe('useCreateExpenseViewModel — centros de custo', () => {
     expect(result.current.costCenterEmptyMessage).toBe(
       'Nenhum centro de custo ativo disponível. Fale com o gestor.',
     );
+  });
+
+  it('persiste a lista ativa após o GET, sem JWT nem organizationId', async () => {
+    const harness = createHarness();
+    await renderCreateViewModel(harness);
+
+    const raw = await AsyncStorage.getItem(costCenterCacheStorageKey(USER_ID));
+    expect(raw).toBeTruthy();
+    expect(raw).not.toContain('token');
+    expect(raw).not.toContain(COST_CENTER_A.organizationId);
+    expect(JSON.parse(raw ?? '[]')).toEqual([
+      {
+        id: COST_CENTER_A.id,
+        name: COST_CENTER_A.name,
+        code: COST_CENTER_A.code,
+      },
+      {
+        id: COST_CENTER_B.id,
+        name: COST_CENTER_B.name,
+        code: COST_CENTER_B.code,
+      },
+    ]);
+  });
+
+  it('falha de rede sem cache persistido bloqueia o formulário com mensagem de conexão, sem enqueue', async () => {
+    const harness = createHarness();
+    harness.listCostCenters.mockRejectedValue(
+      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão.'),
+    );
+    harness.isOffline.mockResolvedValue(true);
+    const { result } = await renderCreateViewModel(harness);
+
+    await waitFor(() => {
+      expect(result.current.isCostCenterError).toBe(true);
+    });
+    expect(result.current.costCenters).toEqual([]);
+    // Sem cache persistido a mensagem explica o pré-requisito real do
+    // fluxo offline: conectar uma vez para carregar os centros.
+    expect(result.current.costCenterError).toBe(
+      'Sem conexão e sem centros de custo carregados neste aparelho. Conecte-se à internet uma vez para carregar a lista.',
+    );
+
+    // Sem chips não há centro selecionável: o submit offline não
+    // enfileira nada e o erro fica no campo.
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.errors.costCenterId?.message).toBe(
+        'Selecione um centro de custo.',
+      );
+    });
+    expect(harness.persistReceipt).not.toHaveBeenCalled();
+    expect(harness.enqueueExpense).not.toHaveBeenCalled();
+    expect(harness.uploadReceipt).not.toHaveBeenCalled();
+    expect(harness.create).not.toHaveBeenCalled();
+    expect(result.current.queuedOffline).toBe(false);
+  });
+
+  it('falha de rede com cache persistido mostra os chips e enfileira offline', async () => {
+    await saveCostCenterCache(USER_ID, [COST_CENTER_A, COST_CENTER_B]);
+    const harness = createHarness();
+    harness.listCostCenters.mockRejectedValue(
+      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão.'),
+    );
+    harness.isOffline.mockResolvedValue(true);
+    const { result } = await renderCreateViewModel(harness);
+
+    expect(result.current.isCostCenterError).toBe(false);
+    expect(result.current.costCenterError).toBeNull();
+    expect(result.current.costCenters).toEqual([
+      {
+        id: COST_CENTER_A.id,
+        name: COST_CENTER_A.name,
+        code: COST_CENTER_A.code,
+      },
+      {
+        id: COST_CENTER_B.id,
+        name: COST_CENTER_B.name,
+        code: COST_CENTER_B.code,
+      },
+    ]);
+
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.queuedOffline).toBe(true);
+    });
+    expect(harness.uploadReceipt).not.toHaveBeenCalled();
+    expect(harness.create).not.toHaveBeenCalled();
+    expect(harness.enqueueExpense).toHaveBeenCalledTimes(1);
+    expect(harness.enqueueExpense.mock.calls[0]![0].draft.costCenterId).toBe(
+      COST_CENTER_A.id,
+    );
+    expect(harness.enqueueExpense.mock.calls[0]![0].userId).toBe(USER_ID);
   });
 
   it('404 com falha no refetch mantém chips, expõe erro de atualização e sinaliza a seleção inválida', async () => {
@@ -709,10 +867,10 @@ describe('useCreateExpenseViewModel — fluxo upload → create', () => {
     });
   });
 
-  it('falha de upload preserva formulário e foto; retry refaz o upload', async () => {
+  it('timeout de upload preserva formulário e foto; retry refaz o upload', async () => {
     const harness = createHarness();
     harness.uploadReceipt.mockRejectedValueOnce(
-      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão. Tente novamente.'),
+      new ApiError(0, 'TIMEOUT', 'A operação demorou demais. Tente novamente.'),
     );
     const { result } = await renderCreateViewModel(harness);
     await takePhotoOf(harness, result, CAMERA_ASSET_A);
@@ -724,10 +882,11 @@ describe('useCreateExpenseViewModel — fluxo upload → create', () => {
 
     await waitFor(() => {
       expect(result.current.submitError).toBe(
-        'Falha de conexão. Tente novamente.',
+        'A operação demorou demais. Tente novamente.',
       );
     });
     expect(harness.create).not.toHaveBeenCalled();
+    expect(harness.enqueueExpense).not.toHaveBeenCalled();
     expect(result.current.selectedReceipt?.uri).toBe(
       'file:///cache/comprovante-a.jpg',
     );
@@ -769,10 +928,10 @@ describe('useCreateExpenseViewModel — fluxo upload → create', () => {
     expect(harness.create).not.toHaveBeenCalled();
   });
 
-  it('falha de create após upload: retry não reenvia e repete a chave', async () => {
+  it('timeout de create após upload preserva a chave e não entra na fila', async () => {
     const harness = createHarness();
     harness.create.mockRejectedValueOnce(
-      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão.'),
+      new ApiError(0, 'TIMEOUT', 'A operação demorou demais. Tente novamente.'),
     );
     const { result } = await renderCreateViewModel(harness);
     await takePhotoOf(harness, result, CAMERA_ASSET_A);
@@ -791,6 +950,7 @@ describe('useCreateExpenseViewModel — fluxo upload → create', () => {
     expect(result.current.selectedReceipt?.uri).toBe(
       'file:///cache/comprovante-a.jpg',
     );
+    expect(harness.enqueueExpense).not.toHaveBeenCalled();
 
     await act(async () => {
       result.current.submit();
@@ -806,10 +966,45 @@ describe('useCreateExpenseViewModel — fluxo upload → create', () => {
     expect(harness.generateIdempotencyKey).toHaveBeenCalledTimes(1);
   });
 
+  it('timeout no create e retry offline reutilizam a chave e o receiptUrl', async () => {
+    const harness = createHarness();
+    harness.create.mockRejectedValueOnce(
+      new ApiError(0, 'TIMEOUT', 'A operação demorou demais. Tente novamente.'),
+    );
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+    });
+    await waitFor(() => {
+      expect(result.current.submitError).toBeTruthy();
+    });
+    expect(harness.uploadReceipt).toHaveBeenCalledTimes(1);
+    expect(harness.enqueueExpense).not.toHaveBeenCalled();
+
+    harness.isOffline.mockResolvedValue(true);
+    await act(async () => {
+      result.current.submit();
+    });
+    await waitFor(() => {
+      expect(result.current.queuedOffline).toBe(true);
+    });
+
+    expect(harness.uploadReceipt).toHaveBeenCalledTimes(1);
+    expect(harness.create).toHaveBeenCalledTimes(1);
+    expect(harness.generateIdempotencyKey).toHaveBeenCalledTimes(1);
+    const queued = harness.enqueueExpense.mock.calls[0]![0];
+    expect(queued.idempotencyKey).toBe('key-1');
+    expect(queued.receiptUrl).toBe(RECEIPT_URL_A);
+    expect(queued.receiptUrl).toBe(harness.create.mock.calls[0]![0].receiptUrl);
+  });
+
   it('editar um campo gera nova chave; trocar a foto gera novo upload', async () => {
     const harness = createHarness();
     harness.create.mockRejectedValueOnce(
-      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão.'),
+      new ApiError(0, 'TIMEOUT', 'A operação demorou demais. Tente novamente.'),
     );
     const { result } = await renderCreateViewModel(harness);
     await takePhotoOf(harness, result, CAMERA_ASSET_A);
@@ -1104,5 +1299,177 @@ describe('useCreateExpenseViewModel — fluxo upload → create', () => {
       consoleErrorSpy.mockRestore();
       invalidateSpy.mockRestore();
     }
+  });
+
+  it('offline enfileira sem upload nem create', async () => {
+    const harness = createHarness();
+    harness.isOffline.mockResolvedValue(true);
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.queuedOffline).toBe(true);
+    });
+    expect(harness.uploadReceipt).not.toHaveBeenCalled();
+    expect(harness.create).not.toHaveBeenCalled();
+    expect(harness.enqueueExpense).toHaveBeenCalledTimes(1);
+    expect(harness.persistReceipt).toHaveBeenCalledTimes(1);
+    const queued = harness.enqueueExpense.mock.calls[0]![0];
+    expect(queued.idempotencyKey).toBe('key-1');
+    expect(queued.userId).toBe('44444444-4444-4444-8444-444444444444');
+    expect(queued.receiptUrl).toBeUndefined();
+    expect(queued.draft).toMatchObject({
+      title: 'Almoço com cliente',
+      amountCents: 8550,
+      category: 'FOOD',
+      description: 'Restaurante X',
+    });
+    expect(queued.receipt.uri).toBe(
+      'file:///documents/offline-receipts/local-1.jpg',
+    );
+    expect(result.current.createdExpenseId).toBeNull();
+    expect(result.current.control._formValues.title).toBe('');
+  });
+
+  it('falha no enqueue apaga o comprovante copiado e mantém o erro no formulário', async () => {
+    const harness = createHarness();
+    harness.isOffline.mockResolvedValue(true);
+    harness.enqueueExpense.mockRejectedValueOnce(new Error('boom'));
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.submitError).toBe(
+        'Não foi possível salvar a despesa offline. Tente novamente.',
+      );
+    });
+    expect(harness.persistReceipt).toHaveBeenCalledTimes(1);
+    // Sem enqueue não há drain: a cópia em offline-receipts é apagada.
+    expect(harness.deleteReceipt).toHaveBeenCalledWith(
+      'file:///documents/offline-receipts/local-1.jpg',
+    );
+    expect(result.current.queuedOffline).toBe(false);
+    // O formulário e a foto permanecem para retry manual.
+    expect(result.current.control._formValues.title).toBe('Almoço com cliente');
+    expect(result.current.selectedReceipt?.uri).toBe(
+      'file:///cache/comprovante-a.jpg',
+    );
+  });
+
+  it('NETWORK_ERROR no upload enfileira sem receiptUrl', async () => {
+    const harness = createHarness();
+    harness.uploadReceipt.mockRejectedValueOnce(
+      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão.'),
+    );
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.queuedOffline).toBe(true);
+    });
+    expect(harness.create).not.toHaveBeenCalled();
+    expect(harness.enqueueExpense).toHaveBeenCalledTimes(1);
+    expect(harness.enqueueExpense.mock.calls[0]![0].receiptUrl).toBeUndefined();
+    expect(harness.generateIdempotencyKey).toHaveBeenCalledTimes(1);
+  });
+
+  it('NETWORK_ERROR no create enfileira com receiptUrl e a mesma chave', async () => {
+    const harness = createHarness();
+    harness.create.mockRejectedValueOnce(
+      new ApiError(0, 'NETWORK_ERROR', 'Falha de conexão.'),
+    );
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.queuedOffline).toBe(true);
+    });
+    expect(harness.uploadReceipt).toHaveBeenCalledTimes(1);
+    expect(harness.create).toHaveBeenCalledTimes(1);
+    expect(harness.create.mock.calls[0]![1]).toBe('key-1');
+    const queued = harness.enqueueExpense.mock.calls[0]![0];
+    expect(queued.idempotencyKey).toBe('key-1');
+    expect(queued.receiptUrl).toBe(RECEIPT_URL_A);
+    expect(harness.generateIdempotencyKey).toHaveBeenCalledTimes(1);
+    expect(result.current.submitError).toBeNull();
+  });
+
+  it('duplo toque offline gera um único enqueue', async () => {
+    const harness = createHarness();
+    harness.isOffline.mockResolvedValue(true);
+    let resolvePersist: (value: {
+      uri: string;
+      name: string;
+      mimeType: string;
+    }) => void = () => undefined;
+    harness.persistReceipt.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePersist = resolve;
+        }),
+    );
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+      result.current.submit();
+    });
+
+    expect(harness.persistReceipt).toHaveBeenCalledTimes(1);
+    expect(harness.uploadReceipt).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolvePersist({
+        uri: 'file:///documents/offline-receipts/local-1.jpg',
+        name: 'comprovante.jpg',
+        mimeType: 'image/jpeg',
+      });
+    });
+    await waitFor(() => {
+      expect(result.current.queuedOffline).toBe(true);
+    });
+    expect(harness.enqueueExpense).toHaveBeenCalledTimes(1);
+  });
+
+  it('5xx no create não entra na fila', async () => {
+    const harness = createHarness();
+    harness.create.mockRejectedValueOnce(
+      new ApiError(500, 'HTTP_ERROR', 'erro interno'),
+    );
+    const { result } = await renderCreateViewModel(harness);
+    await takePhotoOf(harness, result, CAMERA_ASSET_A);
+    await fillValidForm(result);
+
+    await act(async () => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.submitError).toBeTruthy();
+    });
+    expect(harness.enqueueExpense).not.toHaveBeenCalled();
+    expect(result.current.queuedOffline).toBe(false);
   });
 });

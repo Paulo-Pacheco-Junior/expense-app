@@ -7,6 +7,8 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { ApiError } from '@/core/api/httpClient';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { OfflineSyncContext } from '@/core/offline/OfflineSyncProvider';
+import type { OfflineSyncSnapshot } from '@/core/offline/offlineBanner';
 import { authUserFixture, buildExpenseListItem } from '../testing/fixtures';
 import {
   EXPENSES_PAGE_SIZE,
@@ -30,7 +32,7 @@ function mockAuthenticated() {
   } as ReturnType<typeof useAuth>);
 }
 
-function createWrapper() {
+function createWrapper(sync?: OfflineSyncSnapshot) {
   const queryClient = new QueryClient({
     defaultOptions: {
       // gcTime Infinity evita o timer de GC que mantém o Jest vivo
@@ -39,9 +41,19 @@ function createWrapper() {
     },
   });
 
-  const Wrapper = ({ children }: PropsWithChildren) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
+  const Wrapper = ({ children }: PropsWithChildren) => {
+    const tree = (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    if (!sync) {
+      return tree;
+    }
+    return (
+      <OfflineSyncContext.Provider value={sync}>
+        {tree}
+      </OfflineSyncContext.Provider>
+    );
+  };
 
   return Wrapper;
 }
@@ -67,9 +79,12 @@ function createListRepository(
   };
 }
 
-async function renderListViewModel(repository: ExpenseRepository) {
+async function renderListViewModel(
+  repository: ExpenseRepository,
+  sync?: OfflineSyncSnapshot,
+) {
   return renderHook(() => useExpensesListViewModel(repository), {
-    wrapper: createWrapper(),
+    wrapper: createWrapper(sync),
   });
 }
 
@@ -464,5 +479,110 @@ describe('useExpensesListViewModel', () => {
     });
 
     expect(result.current.expenses).toEqual([item]);
+  });
+
+  it('expõe os três estados do banner de sincronização e o erro da fila', async () => {
+    const list = jest.fn(async () => pageOf([], emptyMeta(1)));
+    const repository = createListRepository(list);
+
+    const offline = await renderListViewModel(repository, {
+      isOffline: true,
+      isSyncing: false,
+      pendingCount: 2,
+      syncingCount: 0,
+      failedItems: [],
+    });
+    await waitFor(() => {
+      expect(offline.result.current.isInitialLoading).toBe(false);
+    });
+    expect(offline.result.current.offlineInfoMessage).toBe(
+      'Sem conexão · 2 despesas aguardando sincronização',
+    );
+    expect(offline.result.current.offlineErrorMessage).toBeNull();
+
+    const syncing = await renderListViewModel(repository, {
+      isOffline: false,
+      isSyncing: true,
+      pendingCount: 0,
+      syncingCount: 1,
+      failedItems: [],
+    });
+    await waitFor(() => {
+      expect(syncing.result.current.isInitialLoading).toBe(false);
+    });
+    expect(syncing.result.current.offlineInfoMessage).toBe(
+      'Sincronizando 1 despesa...',
+    );
+
+    const waiting = await renderListViewModel(repository, {
+      isOffline: false,
+      isSyncing: false,
+      pendingCount: 1,
+      syncingCount: 0,
+      failedItems: [{ id: 'item-1', lastError: 'Título inválido' }],
+    });
+    await waitFor(() => {
+      expect(waiting.result.current.isInitialLoading).toBe(false);
+    });
+    expect(waiting.result.current.offlineInfoMessage).toBe(
+      '1 despesa aguardando sincronização',
+    );
+    expect(waiting.result.current.offlineErrorMessage).toBe('Título inválido');
+  });
+
+  it('expõe ação manual de sincronização para itens pending', async () => {
+    const list = jest.fn(async () => pageOf([], emptyMeta(1)));
+    const repository = createListRepository(list);
+    const syncPending = jest.fn();
+
+    const { result } = await renderListViewModel(repository, {
+      isOffline: false,
+      isSyncing: false,
+      pendingCount: 2,
+      syncingCount: 0,
+      failedItems: [],
+      syncPending,
+    });
+    await waitFor(() => {
+      expect(result.current.isInitialLoading).toBe(false);
+    });
+
+    expect(result.current.canSyncOfflinePending).toBe(true);
+    // Sem atualização de estado: chama direto, sem act.
+    result.current.syncOfflinePending();
+    expect(syncPending).toHaveBeenCalledTimes(1);
+  });
+
+  it('não oferece sincronização manual offline nem durante o drain', async () => {
+    const list = jest.fn(async () => pageOf([], emptyMeta(1)));
+    const repository = createListRepository(list);
+    const syncPending = jest.fn();
+
+    const offline = await renderListViewModel(repository, {
+      isOffline: true,
+      isSyncing: false,
+      pendingCount: 1,
+      syncingCount: 0,
+      failedItems: [],
+      syncPending,
+    });
+    await waitFor(() => {
+      expect(offline.result.current.isInitialLoading).toBe(false);
+    });
+    expect(offline.result.current.canSyncOfflinePending).toBe(false);
+
+    const syncing = await renderListViewModel(repository, {
+      isOffline: false,
+      isSyncing: true,
+      pendingCount: 0,
+      syncingCount: 1,
+      failedItems: [],
+      syncPending,
+    });
+    await waitFor(() => {
+      expect(syncing.result.current.isInitialLoading).toBe(false);
+    });
+    expect(syncing.result.current.canSyncOfflinePending).toBe(false);
+    expect(syncPending).not.toHaveBeenCalled();
   });
 });

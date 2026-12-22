@@ -30,7 +30,7 @@ import { DateField } from './components/date-field';
 import { ReceiptCapture } from './components/receipt-capture';
 
 function submitButtonLabel(
-  stage: 'idle' | 'uploading' | 'saving',
+  stage: 'idle' | 'uploading' | 'saving' | 'queueing',
   isSubmitting: boolean,
 ): string {
   if (isSubmitting && stage === 'uploading') {
@@ -38,6 +38,9 @@ function submitButtonLabel(
   }
   if (isSubmitting && stage === 'saving') {
     return 'Salvando despesa...';
+  }
+  if (isSubmitting && stage === 'queueing') {
+    return 'Salvando offline...';
   }
   return 'Salvar despesa';
 }
@@ -51,14 +54,15 @@ export function CreateExpenseScreen() {
   const router = useRouter();
   const { control, errors, isSubmitting } = viewModel;
   const createdExpenseId = viewModel.createdExpenseId;
+  const queuedOffline = viewModel.queuedOffline;
 
   // Durante o envio a rota não pode ser removida por hardware back
   // (Android), gesto (iOS) ou navegação — a ViewModel continuaria
   // executando desmontada e o retry idempotente se perderia. A exceção
-  // para `createdExpenseId` libera o `replace` de sucesso mesmo se o
-  // render de sucesso ainda chegar com `isSubmitting` true (batching);
+  // para `createdExpenseId`/`queuedOffline` libera o `replace` de
+  // sucesso mesmo se o render ainda chegar com `isSubmitting` true;
   // sem callback, o Expo Router apenas cancela a remoção.
-  usePreventRemove(isSubmitting && !createdExpenseId);
+  usePreventRemove(isSubmitting && !createdExpenseId && !queuedOffline);
 
   useEffect(() => {
     if (!createdExpenseId) {
@@ -71,6 +75,14 @@ export function CreateExpenseScreen() {
       params: { id: createdExpenseId },
     });
   }, [createdExpenseId, router]);
+
+  useEffect(() => {
+    if (!queuedOffline) {
+      return;
+    }
+    // Não há id remoto: a lista mostra o banner até a sincronização.
+    router.replace('/');
+  }, [queuedOffline, router]);
 
   const goBack = () => {
     if (router.canGoBack()) {

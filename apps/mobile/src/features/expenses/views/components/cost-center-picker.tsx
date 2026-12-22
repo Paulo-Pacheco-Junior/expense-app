@@ -9,7 +9,7 @@ import {
 import { colors, radius, space, statusColors } from '@/core/theme/tokens';
 
 type CostCenterPickerProps = {
-  costCenters: CostCenterDTO[];
+  costCenters: Array<Pick<CostCenterDTO, 'id' | 'name' | 'code'>>;
   selectedId: string;
   isLoading: boolean;
   errorMessage: string | null;

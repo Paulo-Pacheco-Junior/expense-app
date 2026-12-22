@@ -14,6 +14,7 @@ export class PushNotificationService {
   async notifyExpenseStatusChange(params: {
     userId: string;
     organizationId: string;
+    expenseId: string;
     expoPushToken: string | null | undefined;
     title: string;
     status: ExpenseStatus;
@@ -39,6 +40,8 @@ export class PushNotificationService {
             sound: 'default',
             title: message.title,
             body: message.body,
+            channelId: 'default',
+            data: { expenseId: params.expenseId },
           },
         ]),
         signal: AbortSignal.timeout(EXPO_PUSH_TIMEOUT_MS),

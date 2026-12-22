@@ -43,6 +43,13 @@ function mockViewModel(overrides: Partial<ListViewModel> = {}) {
     loadMore: jest.fn(),
     nextPageError: null,
     refreshError: null,
+    offlineInfoMessage: null,
+    offlineErrorMessage: null,
+    offlineFailures: [],
+    canSyncOfflinePending: false,
+    syncOfflinePending: jest.fn(),
+    retryOfflineItem: jest.fn(),
+    discardOfflineItem: jest.fn(),
     ...overrides,
   };
 
@@ -265,5 +272,113 @@ describe('ExpensesListScreen', () => {
 
     expect(getByText('Carregando despesas...')).toBeOnTheScreen();
     expect(queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
+  });
+
+  it('mostra o banner de sincronização mesmo durante o carregamento inicial', async () => {
+    mockViewModel({
+      expenses: [],
+      isInitialLoading: true,
+      offlineInfoMessage: 'Sem conexão · 2 despesas aguardando sincronização',
+    });
+
+    const { getByTestId, getByText } = await render(<ExpensesListScreen />);
+
+    expect(getByTestId('offline-sync-banner')).toBeOnTheScreen();
+    expect(
+      getByText('Sem conexão · 2 despesas aguardando sincronização'),
+    ).toBeOnTheScreen();
+  });
+
+  it('mostra o banner de sincronização e o de falha da fila', async () => {
+    mockViewModel({
+      offlineInfoMessage: 'Sincronizando 1 despesa...',
+      offlineErrorMessage: 'Centro de custo não encontrado ou inativo.',
+    });
+
+    const { getByTestId, getByText } = await render(<ExpensesListScreen />);
+
+    expect(getByText('Sincronizando 1 despesa...')).toBeOnTheScreen();
+    expect(getByTestId('offline-sync-error-banner')).toBeOnTheScreen();
+    expect(
+      getByText('Centro de custo não encontrado ou inativo.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('tenta de novo e descarta a despesa que falhou na sincronização', async () => {
+    const failureId = '99999999-9999-4999-8999-999999999999';
+    const viewModel = mockViewModel({
+      offlineErrorMessage: 'Não foi possível sincronizar a despesa.',
+      offlineFailures: [{ id: failureId, lastError: 'Título inválido' }],
+    });
+
+    const { getByTestId, getByText } = await render(<ExpensesListScreen />);
+
+    expect(getByText('Título inválido')).toBeOnTheScreen();
+
+    await fireEvent.press(getByTestId(`offline-sync-retry-${failureId}`));
+    expect(viewModel.retryOfflineItem).toHaveBeenCalledTimes(1);
+    expect(viewModel.retryOfflineItem).toHaveBeenCalledWith(failureId);
+
+    await fireEvent.press(getByTestId(`offline-sync-discard-${failureId}`));
+    expect(viewModel.discardOfflineItem).toHaveBeenCalledTimes(1);
+    expect(viewModel.discardOfflineItem).toHaveBeenCalledWith(failureId);
+  });
+
+  it('conflito de idempotência orienta descarte, sem retry cego', async () => {
+    const failureId = '88888888-8888-4888-8888-888888888888';
+    const viewModel = mockViewModel({
+      offlineErrorMessage: 'Não foi possível sincronizar a despesa.',
+      offlineFailures: [
+        {
+          id: failureId,
+          lastError:
+            'Não foi possível sincronizar esta despesa (conflito de envio). Descarte e crie a despesa novamente.',
+          idempotencyConflict: true,
+        },
+      ],
+    });
+
+    const { getByTestId, getByText, queryByTestId } = await render(
+      <ExpensesListScreen />,
+    );
+
+    expect(
+      getByText(
+        'Não foi possível sincronizar esta despesa (conflito de envio). Descarte e crie a despesa novamente.',
+      ),
+    ).toBeOnTheScreen();
+    expect(queryByTestId(`offline-sync-retry-${failureId}`)).toBeNull();
+
+    await fireEvent.press(getByTestId(`offline-sync-discard-${failureId}`));
+    expect(viewModel.discardOfflineItem).toHaveBeenCalledWith(failureId);
+    expect(viewModel.retryOfflineItem).not.toHaveBeenCalled();
+  });
+
+  it('mostra despesas aguardando sincronização com a rede de volta', async () => {
+    mockViewModel({
+      offlineInfoMessage: '1 despesa aguardando sincronização',
+    });
+
+    const { getByText, queryByTestId } = await render(<ExpensesListScreen />);
+
+    expect(getByText('1 despesa aguardando sincronização')).toBeOnTheScreen();
+    expect(queryByTestId('offline-sync-error-banner')).toBeNull();
+    // Sem pendências acionáveis, não há botão manual de sincronização.
+    expect(queryByTestId('offline-sync-pending-button')).toBeNull();
+  });
+
+  it('oferece sincronização manual para pendências com a rede de volta', async () => {
+    const viewModel = mockViewModel({
+      offlineInfoMessage: '1 despesa aguardando sincronização',
+      canSyncOfflinePending: true,
+    });
+
+    const { getByTestId, getByText } = await render(<ExpensesListScreen />);
+
+    expect(getByText('1 despesa aguardando sincronização')).toBeOnTheScreen();
+
+    await fireEvent.press(getByTestId('offline-sync-pending-button'));
+
+    expect(viewModel.syncOfflinePending).toHaveBeenCalledTimes(1);
   });
 });

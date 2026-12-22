@@ -1,6 +1,7 @@
 import { ApiError } from '@/core/api/httpClient';
 import {
   createExpenseErrorMessage,
+  isQueueableNetworkError,
   receiptUploadErrorMessage,
 } from './create-expense-errors';
 
@@ -166,5 +167,21 @@ describe('createExpenseErrorMessage', () => {
     expect(createExpenseErrorMessage(new Error('boom'), false)).toBe(
       'Não foi possível salvar a despesa. Tente novamente.',
     );
+  });
+});
+
+describe('isQueueableNetworkError', () => {
+  it('aceita só NETWORK_ERROR e recusa timeout, 4xx e 5xx', () => {
+    expect(
+      isQueueableNetworkError(apiError(0, 'NETWORK_ERROR', 'Sem rede')),
+    ).toBe(true);
+    expect(isQueueableNetworkError(apiError(0, 'TIMEOUT', 'Demorou'))).toBe(
+      false,
+    );
+    expect(
+      isQueueableNetworkError(apiError(400, 'VALIDATION', 'Inválido')),
+    ).toBe(false);
+    expect(isQueueableNetworkError(apiError(500, 'HTTP_ERROR'))).toBe(false);
+    expect(isQueueableNetworkError(new Error('offline'))).toBe(false);
   });
 });

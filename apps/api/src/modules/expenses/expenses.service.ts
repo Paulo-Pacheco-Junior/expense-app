@@ -649,6 +649,7 @@ export class ExpensesService {
         userId,
         organizationId: actor.organizationId,
         expoPushToken,
+        expenseId: updated.id,
         title: updated.title,
         status: toStatus,
         rejectionReason: updated.rejectionReason,

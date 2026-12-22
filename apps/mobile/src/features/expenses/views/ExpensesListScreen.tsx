@@ -93,6 +93,81 @@ export function ExpensesListScreen() {
           <Text style={styles.newExpenseButtonText}>Nova despesa</Text>
         </Pressable>
 
+        {viewModel.offlineInfoMessage ? (
+          <View style={styles.offlineInfoBanner} testID="offline-sync-banner">
+            <Text style={styles.offlineInfoText}>
+              {viewModel.offlineInfoMessage}
+            </Text>
+            {viewModel.canSyncOfflinePending ? (
+              <Pressable
+                accessibilityLabel="Tentar sincronizar despesas pendentes"
+                accessibilityRole="button"
+                onPress={() => viewModel.syncOfflinePending()}
+                style={({ pressed }) => [
+                  styles.syncPendingButton,
+                  pressed && styles.actionButtonPressed,
+                ]}
+                testID="offline-sync-pending-button"
+              >
+                <Text style={styles.actionButtonText}>Sincronizar agora</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        {viewModel.offlineErrorMessage ? (
+          <View
+            style={styles.offlineErrorBanner}
+            testID="offline-sync-error-banner"
+          >
+            {viewModel.offlineFailures.length === 0 ? (
+              <Text style={styles.errorText}>
+                {viewModel.offlineErrorMessage}
+              </Text>
+            ) : (
+              viewModel.offlineFailures.map((item) => (
+                <View key={item.id} style={styles.offlineFailure}>
+                  <Text style={styles.errorText}>
+                    {item.lastError ?? viewModel.offlineErrorMessage}
+                  </Text>
+                  <View style={styles.offlineFailureActions}>
+                    {/* 409 de idempotência não tem retry: a mesma chave
+                        só repetiria o conflito. Restam descartar e criar
+                        a despesa de novo. */}
+                    {item.idempotencyConflict ? null : (
+                      <Pressable
+                        accessibilityLabel="Tentar sincronizar novamente"
+                        accessibilityRole="button"
+                        onPress={() => viewModel.retryOfflineItem(item.id)}
+                        style={({ pressed }) => [
+                          styles.actionButton,
+                          pressed && styles.actionButtonPressed,
+                        ]}
+                        testID={`offline-sync-retry-${item.id}`}
+                      >
+                        <Text style={styles.actionButtonText}>
+                          Tentar novamente
+                        </Text>
+                      </Pressable>
+                    )}
+                    <Pressable
+                      accessibilityLabel="Descartar despesa offline"
+                      accessibilityRole="button"
+                      onPress={() => viewModel.discardOfflineItem(item.id)}
+                      style={({ pressed }) => [
+                        styles.actionButton,
+                        pressed && styles.actionButtonPressed,
+                      ]}
+                      testID={`offline-sync-discard-${item.id}`}
+                    >
+                      <Text style={styles.actionButtonText}>Descartar</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        ) : null}
+
         {viewModel.isInitialLoading ? (
           <View style={styles.center}>
             <ActivityIndicator color={colors.approval} size="large" />
@@ -217,6 +292,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: space.md,
     padding: space.lg,
+  },
+  offlineInfoBanner: {
+    alignItems: 'center',
+    backgroundColor: statusColors.info.bg,
+    borderColor: statusColors.info.indicator,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    gap: space.sm,
+    padding: space.md,
+  },
+  syncPendingButton: {
+    borderColor: colors.approval,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  offlineInfoText: {
+    color: statusColors.info.fg,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  offlineErrorBanner: {
+    backgroundColor: statusColors.rejected.bg,
+    borderColor: statusColors.rejected.indicator,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    gap: space.md,
+    padding: space.md,
+  },
+  offlineFailure: { gap: space.sm },
+  offlineFailureActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    justifyContent: 'center',
   },
   actionButtonText: {
     color: colors.approvalDark,
