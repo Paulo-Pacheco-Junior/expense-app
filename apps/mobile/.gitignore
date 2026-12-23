@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# FCM real: entra no EAS pelo secret de arquivo GOOGLE_SERVICES_JSON.
+google-services.json
+
 # typescript
 *.tsbuildinfo
 

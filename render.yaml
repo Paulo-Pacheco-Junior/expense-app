@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: expenseapp-api
+    runtime: node
+    plan: starter
+    buildCommand: >-
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @expenseapp/shared build &&
+      pnpm --filter @expenseapp/api exec prisma generate &&
+      pnpm --filter @expenseapp/api build
+    preDeployCommand: pnpm --filter @expenseapp/api exec prisma migrate deploy
+    startCommand: cd apps/api && node dist/main.js
+    healthCheckPath: /api/v1/health
+    disk:
+      name: receipts-uploads
+      mountPath: apps/api/uploads/receipts
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: '22.22.3'
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: expenseapp-postgres
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: STORAGE_PROVIDER
+        value: local
+      - key: SWAGGER_ENABLED
+        value: 'false'
+      - key: API_PUBLIC_URL
+        value: https://expenseapp-api.onrender.com
+      - key: CORS_ORIGINS
+        value: https://expense-app-br.vercel.app
+databases:
+  - name: expenseapp-postgres

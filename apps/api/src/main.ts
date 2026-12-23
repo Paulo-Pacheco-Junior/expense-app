@@ -9,7 +9,7 @@ async function bootstrap() {
   const configService = app.get(ConfigService<Env, true>);
   const port = configService.get('PORT', { infer: true });
 
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   console.log(`expenseapp API (NestJS) running on http://localhost:${port}`);
 }
 

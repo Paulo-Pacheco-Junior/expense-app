@@ -6,6 +6,7 @@ build
 .env
 .env.local
 .env.*.local
+apps/mobile/google-services.json
 *.log
 npm-debug.log*
 pnpm-debug.log*

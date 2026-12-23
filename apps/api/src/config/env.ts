@@ -10,6 +10,7 @@ export const envSchema = z.object({
   STORAGE_PROVIDER: z.enum(['local', 'r2', 's3']).default('local'),
   API_PUBLIC_URL: z.string().url().default('http://localhost:3333'),
   SWAGGER_ENABLED: z.enum(['true', 'false']).optional(),
+  CORS_ORIGINS: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

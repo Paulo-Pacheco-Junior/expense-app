@@ -4,6 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { buildCorsConfig } from './config/cors.js';
 import { isSwaggerEnabled, setupSwagger } from './config/swagger.js';
 
 function isDocsPath(requestPath: string): boolean {
@@ -45,7 +46,12 @@ export async function createApp(): Promise<NestExpressApplication> {
 
     apiHelmet(req, res, next);
   });
-  app.enableCors();
+  app.enableCors(
+    buildCorsConfig({
+      nodeEnv: process.env.NODE_ENV,
+      corsOrigins: process.env.CORS_ORIGINS,
+    }),
+  );
 
   app.setGlobalPrefix('api/v1');
 
